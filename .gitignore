@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+.DS_Store
+.claude/settings.local.json
+# Copied from node_modules by scripts/copy-ocr.mjs
+public/ocr/
