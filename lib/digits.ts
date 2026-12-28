@@ -8,7 +8,7 @@ export type Bitmap = { width: number; height: number; on: Uint8Array };
 export type GrayPage = { width: number; height: number; gray: Uint8Array; level: number };
 export type Shape = { x0: number; y0: number; x1: number; y1: number; area: number; vector: Float32Array };
 export type Sample = { char: string; font: string; vector: Float32Array };
-export type NumberRead = { text: string; script: "indic" | "latin"; sure: boolean };
+export type NumberRead = { text: string; script: "indic" | "latin"; sure: boolean; close: boolean };
 
 export const INDIC = "٠١٢٣٤٥٦٧٨٩";
 export const LATIN = "0123456789";
@@ -43,8 +43,8 @@ export function cropInk(page: GrayPage, x0: number, y0: number, x1: number, y1: 
   return { width, height, on };
 }
 
-/** Separate the ink into connected shapes. */
-export function findShapes({ width, height, on }: Bitmap): Shape[] {
+/** Separate the ink into connected shapes. A larger reach also connects pieces with a small gap between them. */
+export function findShapes({ width, height, on }: Bitmap, reach = 1): Shape[] {
   const seen = new Uint8Array(on.length);
   const shapes: Shape[] = [];
   for (let start = 0; start < on.length; start++) {
@@ -55,7 +55,7 @@ export function findShapes({ width, height, on }: Bitmap): Shape[] {
     for (let i = 0; i < pixels.length; i++) {
       const x = pixels[i] % width, y = (pixels[i] - x) / width;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
         const nx = x + dx, ny = y + dy, n = ny * width + nx;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height || !on[n] || seen[n]) continue;
         seen[n] = 1;
@@ -121,32 +121,79 @@ export function matchShape(shape: Shape, samples: Sample[], allowed: string): Ma
   return { char: ranked[0]?.[0] ?? "", score: ranked[0]?.[1] ?? 0, second: ranked[1]?.[1] ?? 0 };
 }
 
-// Measured on 16 fonts with blur and tilt: 91% of digits read, 0.1% wrong. Fonts without samples: 87% and 2%.
+// Measured on 712 rough drawings of digits in 12 fonts that have no samples: 89% read, 0.7% wrong.
 const MIN_SCORE = 0.95;
-const MIN_LEAD = 0.015;
+const MIN_LEAD = 0.012;
+/** Below this lead the number is written, but shown to the user as doubtful. */
+const SAFE_LEAD = 0.015;
+/** Digits and marks with the same outline when size and place are ignored. */
+const LOOKALIKES = ["٠٥", "١" + MARKS];
 /** Brackets only around a number and slashes only between numbers. */
 const SHAPE_OF_NUMBER = /^\(?[\d٠-٩]+(?:\/[\d٠-٩]+)*\)?$/;
 
 /** Is this shape clearly an Arabic-Indic digit, a bracket or a slash? */
 export function isClearDigit(shape: Shape, samples: Sample[], among = INDIC + MARKS): boolean {
   const m = matchShape(shape, samples, INDIC + MARKS);
-  return m.score >= MIN_SCORE && m.score - m.second >= MIN_LEAD && among.includes(m.char);
+  if (m.score < MIN_SCORE || !among.includes(m.char)) return false;
+  // Lookalikes are told apart later, by their size and place in the number.
+  const alike = LOOKALIKES.find((group) => group.includes(m.char)) ?? m.char;
+  const others = [...INDIC + MARKS].filter((c) => !alike.includes(c)).join("");
+  return m.score - matchShape(shape, samples, others).score >= MIN_LEAD;
+}
+
+/** A comma or full stop at the end of a number. Zero (٠) is also a dot, but it sits higher, at mid height. */
+export function isStop(shape: Shape, number: Shape[]): boolean {
+  const tallest = Math.max(...number.map((s) => s.y1 - s.y0 + 1));
+  const full = number.filter((s) => s.y1 - s.y0 + 1 > tallest * 0.45).sort((a, b) => a.y1 - b.y1);
+  // The middle one, because slashes and brackets reach lower than digits.
+  const usual = full[(full.length - 1) >> 1];
+  if (!usual || shape.y1 - shape.y0 + 1 > (usual.y1 - usual.y0 + 1) * 0.5) return false;
+  return (shape.y0 + shape.y1) / 2 > usual.y1 - (usual.y1 - usual.y0) * 0.25;
+}
+
+/** A digit can touch a speck of dirt. Wearing the ink down by one pixel lets go of it. */
+export function dropSpeck(ink: Bitmap): Shape[] {
+  const { width, height, on } = ink;
+  const worn = on.map((v, i) => {
+    const x = i % width;
+    return v && x > 0 && x < width - 1 && i >= width && i < on.length - width && on[i - 1] && on[i + 1] && on[i - width] && on[i + width] ? 1 : 0;
+  });
+  const parts = findShapes({ width, height, on: worn }).sort((a, b) => b.area - a.area);
+  if (parts.length < 2 || parts[1].area > parts[0].area * 0.35) return [];
+  // Give the main part its lost edge back.
+  const main = parts[0];
+  const grown = on.map((v, i) => {
+    const x = i % width, y = (i - x) / width;
+    if (!v || x < main.x0 - 1 || x > main.x1 + 1 || y < main.y0 - 1 || y > main.y1 + 1) return 0;
+    return worn[i] || worn[i - 1] || worn[i + 1] || worn[i - width] || worn[i + width] ? 1 : 0;
+  });
+  return findShapes({ width, height, on: grown }).sort((a, b) => b.area - a.area).slice(0, 1);
 }
 
 /** Read one word as a number. Returns null when any shape is clearly not a digit or a mark. */
 export function readNumber(shapes: Shape[], samples: Sample[]): NumberRead | null {
   const tallest = Math.max(...shapes.map((s) => s.y1 - s.y0 + 1));
-  const top = Math.min(...shapes.map((s) => s.y0));
-  const bottom = Math.max(...shapes.map((s) => s.y1));
   const used = shapes
     .filter((s) => s.area > tallest * tallest * 0.004)
     .sort((a, b) => a.x0 - b.x0)
-    // A comma or full stop after the number: small, low and on the left, because the line runs right to left.
-    .filter((s, i) => !(i === 0 && s.y1 - s.y0 < tallest * 0.45 && (s.y0 + s.y1) / 2 > top + (bottom - top) * 0.78));
+    // A comma or full stop after the number is on the left, because the line runs right to left.
+    .filter((s, i, all) => !(i === 0 && all.length > 1 && isStop(s, all.slice(1))));
   if (!used.length || used.length > 14) return null;
 
+  const heightOf = (s: Shape) => s.y1 - s.y0 + 1;
+  const isMark = (s: Shape) => MARKS.includes(matchShape(s, samples, INDIC + LATIN + MARKS).char);
+  const digitHeight = Math.max(0, ...used.filter((s, i) => !(isMark(s) && (i === 0 || i === used.length - 1 || heightOf(s) > tallest * 0.9))).map(heightOf));
+
   const attempt = (digits: string) => {
-    const matches = used.map((s) => matchShape(s, samples, digits + MARKS));
+    const matches = used.map((s, i) => {
+      // A slash stands between digits, and brackets stand at the ends.
+      const marks = i === 0 || i === used.length - 1 ? "()" : "/";
+      // The zero ٠ is a dot, about half as tall as the other digits.
+      const size = heightOf(s) / digitHeight;
+      const fitting = digits !== INDIC || used.length === 1 ? digits
+        : size < 0.55 ? "٠" : size > 0.62 ? digits.replace("٠", "") : digits;
+      return matchShape(s, samples, fitting + marks);
+    });
     return {
       text: matches.map((m) => m.char).join(""),
       low: Math.min(...matches.map((m) => m.score)),
@@ -157,10 +204,13 @@ export function readNumber(shapes: Shape[], samples: Sample[]): NumberRead | nul
   const indic = attempt(INDIC);
   const latin = attempt(LATIN);
   const pick = indic.mean >= latin.mean ? indic : latin;
+  // A slash or bracket is at least as tall as the digits. A shorter one is a piece of something else.
+  const shortMark = used.some((s, i) => MARKS.includes(pick.text[i]) && heightOf(s) < digitHeight * 0.95);
   if (pick.low < 0.7 || !/\d|[٠-٩]/.test(pick.text)) return null;
   return {
     text: pick.text,
     script: pick === indic ? "indic" : "latin",
-    sure: pick.low >= MIN_SCORE && pick.lead >= MIN_LEAD && SHAPE_OF_NUMBER.test(pick.text),
+    close: pick.lead < SAFE_LEAD,
+    sure: !shortMark && pick.low >= MIN_SCORE && pick.lead >= MIN_LEAD && SHAPE_OF_NUMBER.test(pick.text),
   };
 }

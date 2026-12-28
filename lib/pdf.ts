@@ -1,6 +1,7 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 import { piecesToText, type Piece } from "./lines";
-import { startOcr, type OcrReader } from "./ocr";
+import { startOcr, type OcrReader, type ScanText } from "./ocr";
+import type { Doubt } from "./scan-lines";
 
 export type PdfProblem = "not-pdf" | "too-big" | "locked" | "no-text" | "ocr-failed" | "broken";
 export class PdfError extends Error {
@@ -9,7 +10,9 @@ export class PdfError extends Error {
 
 /** `scan` is how much of a scanned page has been recognised, from 0 to 1. */
 export type Progress = { page: number; total: number; scan?: number };
-export type PdfText = { text: string; scannedPages: number[] };
+/** A picture of a scanned page, to compare with the text. The caller must revoke the image address. */
+export type ScanPage = { page: number; image: string; width: number; height: number; doubts: Doubt[] };
+export type PdfText = { text: string; scans: ScanPage[] };
 
 const MAX_BYTES = 20 * 1024 * 1024;
 /** A page with less text than this is treated as a scan. It may still hold a typed page number. */
@@ -58,14 +61,18 @@ export async function readPdf(file: File, onProgress: (p: Progress) => void, sig
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const task = pdfjs.getDocument({ data, wasmUrl: `${window.location.origin}/ocr/pdf-wasm/` });
   let ocr: Promise<OcrReader> | undefined;
+  const scans: ScanPage[] = [];
 
-  async function recognise(page: PDFPageProxy, progress: Progress): Promise<string> {
+  async function recognise(page: PDFPageProxy, progress: Progress): Promise<ScanText & Omit<ScanPage, "page">> {
     onProgress({ ...progress, scan: 0 });
     const canvas = await drawPage(page);
     try {
       ocr ??= startOcr();
       const reader = await ocr;
-      return await reader.read(canvas, (scan) => { if (!signal.aborted) onProgress({ ...progress, scan }); });
+      const { width, height } = canvas;
+      const picture = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.7));
+      const found = await reader.read(canvas, (scan) => { if (!signal.aborted) onProgress({ ...progress, scan }); });
+      return { ...found, width, height, image: picture && !signal.aborted ? URL.createObjectURL(picture) : "" };
     } catch {
       throw new PdfError("ocr-failed");
     } finally {
@@ -76,7 +83,6 @@ export async function readPdf(file: File, onProgress: (p: Progress) => void, sig
   try {
     const pdf = await orCancel(task.promise, signal);
     const pages: string[] = [];
-    const scannedPages: number[] = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const progress = { page: n, total: pdf.numPages };
       onProgress(progress);
@@ -84,18 +90,19 @@ export async function readPdf(file: File, onProgress: (p: Progress) => void, sig
       let text = await orCancel(typedText(page), signal);
       if (letters(text) < FEW_LETTERS) {
         const seen = await orCancel(recognise(page, progress), signal);
-        if (letters(seen) > letters(text)) {
-          text = seen;
-          scannedPages.push(n);
-        }
+        if (letters(seen.text) > letters(text)) {
+          text = seen.text;
+          scans.push({ page: n, image: seen.image, width: seen.width, height: seen.height, doubts: seen.doubts });
+        } else URL.revokeObjectURL(seen.image);
       }
       pages.push(text);
       page.cleanup();
     }
     const text = pages.join("\n\n").trim();
     if (letters(text) < 20) throw new PdfError("no-text");
-    return { text, scannedPages };
+    return { text, scans };
   } catch (error) {
+    for (const s of scans) URL.revokeObjectURL(s.image);
     if (signal.aborted || error instanceof PdfError) throw error;
     throw new PdfError((error as Error)?.name === "PasswordException" ? "locked" : "broken");
   } finally {

@@ -25,9 +25,12 @@ const TYPE_PATTERNS: [DocType, RegExp][] = [
 
 const MEMO_HEADING = /^[^\S\n]*(?:ال)?مذكرة[^\S\n]+(?:ال)?(?:تفسيرية|إيضاحية|ايضاحية)[^\n]*$|^[^\S\n]*explanatory (?:memorandum|note)[^\n]*$/im;
 
+/** A list item such as 1) or أ) */
+const LIST_MARK = /^(?:\d{1,3}|[\u0621-\u064A])\)[^()]*(?:\([^()]*\)[^()]*)*$/;
+
 /** PDFs often store brackets in Arabic lines the wrong way round: )633( */
 const fixBrackets = (line: string) =>
-  /^[^()]*\)/.test(line) && /[\u0600-\u06FF]/.test(line) ? line.replace(/[()]/g, (c) => (c === "(" ? ")" : "(")) : line;
+  /^[^()]*\)/.test(line) && !LIST_MARK.test(line) && /[\u0600-\u06FF]/.test(line) ? line.replace(/[()]/g, (c) => (c === "(" ? ")" : "(")) : line;
 
 /** Join a sentence that was wrapped onto the next line of the page. */
 function joinWrapped(text: string): string {
@@ -36,7 +39,7 @@ function joinWrapped(text: string): string {
   let out = lines[0];
   for (let i = 1; i < lines.length; i++) {
     const before = lines[i - 1];
-    const wrapped = before.length > 40 && before.length > longest * 0.7 && lines[i] && !/[.:؛!?؟]$/.test(before);
+    const wrapped = before.length > 40 && before.length > longest * 0.7 && lines[i] && !/[.:؛!?؟]$/.test(before) && !LIST_MARK.test(lines[i]);
     out += (wrapped ? " " : "\n") + lines[i];
   }
   return out;
@@ -74,6 +77,9 @@ const MONTHS = [
   ["يوليو", "july"], ["أغسطس", "اغسطس", "august"], ["سبتمبر", "september"], ["أكتوبر", "اكتوبر", "october"], ["نوفمبر", "november"], ["ديسمبر", "december"],
 ];
 
+/** Lines that speak of another date than the issue date. */
+const OTHER_DATE = /موعد|يبدأ|تبدأ|ينتهي|تنتهي|اعتبارا|\b(?:deadline|starts?|begins?|ends?|closes?|opens?|no later than)\b/i;
+
 function findDate(text: string): string {
   const ymd = text.match(/(?<!\d)((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/);
   if (ymd) return isoDate(ymd[1], ymd[2], ymd[3]);
@@ -100,7 +106,9 @@ export function extractFields(raw: string): Extracted {
   const G = "[\\s()\\[\\]:.]*";
   const numbered = head.match(new RegExp(`(?:رقم|\\bno\\b|\\bnumber\\b)${G}(\\d{1,5})${G}(?:/|لسنة|لعام|سنة|عام|\\bof\\b|\\bfor\\b)${G}((?:19|20)\\d{2})`, "i"))
     ?? head.match(/(?<![\d/])(\d{1,5}) ?\/ ?((?:19|20)\d{2})(?![\d/])/);
-  const date = findDate(head) || findDate(text.slice(-300));
+  // A deadline or a start day is not the issue date.
+  const issued = (part: string) => findDate(part.split("\n").filter((l) => !OTHER_DATE.test(l)).join("\n"));
+  const date = issued(head) || issued(text.slice(-300));
   // A scanned number that could not be read is left empty, never replaced by the next number in the text.
   const unclear = head.search(/رقم[\s(]*؟؟؟/);
   const usable = unclear === -1 || (numbered?.index ?? Infinity) < unclear;
@@ -108,7 +116,7 @@ export function extractFields(raw: string): Extracted {
   const year = (usable && numbered?.[2]) || (date.slice(0, 4) || (head.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/)?.[0] ?? ""));
 
   const reference = head.match(/(?:المرجع|مرجع|\bref(?:erence)?\b)(?: ?رقم| ?no)?[ .]*[::] *([^\n]{2,40})/i)?.[1].replace(/؟؟؟/g, "").trim() ?? "";
-  const title = head.match(/(?:بشأن|في شأن|الموضوع|\bsubject\b|\bconcerning\b|\bregarding\b)[ :]*([^\n]{4,200})/i)?.[1].trim()
+  const title = head.match(/(?:بشأن|في شأن|الموضوع|\bsubject\b|\bconcerning\b|\bregarding\b)[ :]*\n*([^\n]{4,200})/i)?.[1].trim()
     ?? head.split("\n").find((l) => l.length > 12 && !/\d/.test(l))?.trim() ?? "";
 
   const folded = fold(text);

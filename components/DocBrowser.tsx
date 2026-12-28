@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DOCUMENTS } from "@/data/documents";
 import { t } from "@/lib/dictionary";
 import { useSavedDocs } from "@/lib/saved";
@@ -16,6 +16,8 @@ export function DocBrowser({ lang, initial, fixedType }: { lang: Lang; initial: 
   const d = t(lang);
   const saved = useSavedDocs();
   const [query, setQuery] = useState(initial);
+  // A date conversion can finish after other filters have changed, so always build on the newest search.
+  const latest = useRef(initial);
 
   const docs = useMemo(() => [...saved, ...DOCUMENTS], [saved]);
   const allTypes = useMemo(() => searchDocs(docs, { ...query, type: "" }), [docs, query]);
@@ -23,7 +25,8 @@ export function DocBrowser({ lang, initial, fixedType }: { lang: Lang; initial: 
   const count = (type: DocType) => allTypes.filter((x) => x.type === type).length;
 
   function change(part: Partial<Query>) {
-    const next = { ...query, ...part };
+    const next = { ...latest.current, ...part };
+    latest.current = next;
     setQuery(next);
     // Keep the address in step, so a search can be shared or kept when the language changes.
     window.history.replaceState(null, "", window.location.pathname + toParams(fixedType ? { ...next, type: "" } : next));

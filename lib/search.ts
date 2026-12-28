@@ -1,4 +1,5 @@
 import { JOBS, TOPICS, jobById, topicById } from "../data/lists.ts";
+import { isGregorian } from "./hijri.ts";
 import type { Doc, DocType, Lang } from "./types.ts";
 import { fold, foldWithMap } from "./text.ts";
 
@@ -10,11 +11,13 @@ export type Query = {
   field: Field;
   type: DocType | "";
   year: string;
+  /** Issue date, as a Gregorian ISO date. */
+  date: string;
   topic: string;
   job: string;
 };
 
-export const EMPTY_QUERY: Query = { q: "", field: "all", type: "", year: "", topic: "", job: "" };
+export const EMPTY_QUERY: Query = { q: "", field: "all", type: "", year: "", date: "", topic: "", job: "" };
 
 // Words people type around a number ("decision no. 412 of 2021") that should not narrow the result.
 const FILLER = new Set(["رقم", "لسنه", "سنه", "لعام", "عام", "في", "من", "شان", "بشان", "no", "no.", "of", "the", "for", "number", "year"]);
@@ -89,6 +92,7 @@ export function searchDocs(docs: Doc[], query: Query): Doc[] {
   for (const doc of docs) {
     if (query.type && doc.type !== query.type) continue;
     if (query.year && doc.year !== query.year) continue;
+    if (query.date && doc.date !== query.date) continue;
     if (query.topic && doc.topic !== query.topic) continue;
     if (query.job && !doc.jobs.includes(query.job)) continue;
     let score = 0;
@@ -147,6 +151,7 @@ export function parseQuery(params: Record<string, string | string[] | undefined>
     field: FIELDS.includes(field) ? field : "all",
     type: ["decision", "law", "circular"].includes(type) ? type : "",
     year: get("year"),
+    date: isGregorian(get("date")) ? get("date") : "",
     topic: TOPICS.some((t) => t.id === get("topic")) ? get("topic") : "",
     job: JOBS.some((j) => j.id === get("job")) ? get("job") : "",
   };

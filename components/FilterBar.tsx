@@ -2,6 +2,7 @@ import { JOBS, TOPICS } from "@/data/lists";
 import { t } from "@/lib/dictionary";
 import { FIELDS, type Field, type Query } from "@/lib/search";
 import type { Lang } from "@/lib/types";
+import { DatePair } from "./DatePair";
 import { SelectField } from "./Field";
 
 export function FilterBar({ lang, query, years, onChange }: {
@@ -18,6 +19,7 @@ export function FilterBar({ lang, query, years, onChange }: {
         options={[any, ...years.map((y) => ({ value: y, label: y }))]} />
       <SelectField label={d.topic} value={query.topic} onChange={(topic) => onChange({ topic })} options={[any, ...TOPICS.map(named)]} />
       <SelectField label={d.job} value={query.job} onChange={(job) => onChange({ job })} options={[any, ...JOBS.map(named)]} />
+      <DatePair lang={lang} label={d.date} value={query.date} onChange={(date) => onChange({ date })} />
     </div>
   );
 }
