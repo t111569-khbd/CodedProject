@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Alexandria, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { notFound } from "next/navigation";
+import { ListsProvider } from "@/components/ListsProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { loadLists } from "@/lib/db";
 import { t } from "@/lib/dictionary";
+import { NO_LISTS } from "@/lib/library";
 import { isLang, LANGS } from "@/lib/types";
 import "../globals.css";
 
@@ -23,12 +26,14 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   const d = t(lang);
+  // Pages that need the database show their own message. The frame of the site stays up without it.
+  const lists = await loadLists().catch(() => NO_LISTS);
   return (
     <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`${display.variable} ${body.variable}`}>
       <body>
         <a className="skip-link" href="#main">{d.skip}</a>
         <SiteHeader lang={lang} />
-        <main id="main" className="wrap">{children}</main>
+        <main id="main" className="wrap"><ListsProvider lists={lists}>{children}</ListsProvider></main>
         <SiteFooter lang={lang} />
       </body>
     </html>

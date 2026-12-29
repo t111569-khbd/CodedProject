@@ -1,4 +1,4 @@
-import { JOBS, TOPICS } from "../data/lists.ts";
+import type { Lists } from "./library.ts";
 import type { DocType, Lang } from "./types.ts";
 import { fold, latinDigits, maskCivilIds } from "./text.ts";
 
@@ -89,7 +89,7 @@ function findDate(text: string): string {
   return named ? isoDate(named[3], String(MONTHS.findIndex((m) => m.includes(named[2].toLowerCase())) + 1), named[1]) : "";
 }
 
-export function extractFields(raw: string): Extracted {
+export function extractFields(raw: string, lists: Lists): Extracted {
   const { text, count } = maskCivilIds(cleanText(raw));
   // Only the heading names this document. The articles below it often cite other laws and dates.
   const firstPart = text.search(/^(?:(?:ال)?(?:مادة|بند)|article|clause)(?![\u0621-\u064Aa-z])/im);
@@ -121,11 +121,11 @@ export function extractFields(raw: string): Extracted {
 
   const folded = fold(text);
   const looseText = loose(text);
-  const jobs = JOBS.filter((j) => looseText.includes(loose(j.ar)) || folded.includes(fold(j.en))).map((j) => j.id);
+  const jobs = lists.jobs.filter((j) => looseText.includes(loose(j.ar)) || folded.includes(fold(j.en))).map((j) => j.id);
   const foldedTitle = fold(title);
   let topic = "";
   let best = 0;
-  for (const t of TOPICS) {
+  for (const t of lists.topics) {
     let score = 0;
     for (const k of t.keywords.map(fold)) {
       score += folded.split(k).length - 1 + (foldedTitle.includes(k) ? 5 : 0);

@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { findDocument } from "@/data/documents";
 import { t } from "@/lib/dictionary";
-import { citation, partLabel } from "@/lib/format";
-import { docPath, SECTION_OF, type Doc, type Lang } from "@/lib/types";
+import { citation, partLabel, textProps } from "@/lib/format";
+import { docKey, docPath, SECTION_OF, type Doc, type Lang } from "@/lib/types";
+import { CancelledTag } from "./CancelledTag";
 import { DocFacts } from "./DocFacts";
 import { DocRow } from "./DocRow";
 import { NumberPlate } from "./NumberPlate";
@@ -12,13 +12,12 @@ import { Paragraphs, PlainText } from "./Paragraphs";
 import { ReaderTools } from "./ReaderTools";
 import { RewritePanel } from "./RewritePanel";
 
-export function DocReader({ doc, lang, children }: { doc: Doc; lang: Lang; children?: ReactNode }) {
+export function DocReader({ doc, related = [], lang, children }: { doc: Doc; related?: Doc[]; lang: Lang; children?: ReactNode }) {
   const d = t(lang);
   const [withNumber, setWithNumber] = useState(true);
   const [rewriting, setRewriting] = useState(false);
   const cite = citation(doc, lang);
   const section = SECTION_OF[doc.type];
-  const related = doc.related.flatMap((id) => findDocument(id) ?? []);
 
   const addNumber = (text: string, label?: string) => {
     if (!withNumber) return text;
@@ -43,8 +42,8 @@ export function DocReader({ doc, lang, children }: { doc: Doc; lang: Lang; child
           <header className="document-head">
             <NumberPlate doc={doc} lang={lang} large />
             <div>
-              <p className="document-cite">{cite}</p>
-              <h1 dir={doc.savedLang ? "auto" : undefined}>{doc.title[lang]}</h1>
+              <p className="document-cite">{cite} <CancelledTag doc={doc} lang={lang} /></p>
+              <h1 {...textProps(doc, "title", lang)}>{doc.title[lang]}</h1>
             </div>
           </header>
           <DocFacts doc={doc} lang={lang} />
@@ -52,6 +51,8 @@ export function DocReader({ doc, lang, children }: { doc: Doc; lang: Lang; child
             getLink={() => `${cite}: ${doc.title[lang]}\n${location.origin}${docPath(lang, doc)}`}
             rewriteOpen={rewriting} onRewrite={() => setRewriting(!rewriting)} />
           {children}
+          {doc.cancelled && <p className="note note-cancelled">{d.cancelledNote}</p>}
+          {lang === "en" && doc.noEnglish && <p className="note">{d.arabicOnly}</p>}
           <section className="document-part">
             <h2>{d.text}</h2>
             <Paragraphs doc={doc} lang={lang} getCopy={addNumber} />
@@ -59,7 +60,7 @@ export function DocReader({ doc, lang, children }: { doc: Doc; lang: Lang; child
           {doc.memo && (
             <section className="document-part memo">
               <h2>{d.memo}</h2>
-              <PlainText items={doc.memo[lang]} doc={doc} />
+              <PlainText items={doc.memo[lang]} own={textProps(doc, "memo", lang)} />
             </section>
           )}
         </article>
@@ -68,7 +69,7 @@ export function DocReader({ doc, lang, children }: { doc: Doc; lang: Lang; child
       {related.length > 0 && (
         <section className="block no-print">
           <h2>{d.related}</h2>
-          <ul className="rows">{related.map((r) => <DocRow key={r.id} doc={r} lang={lang} brief />)}</ul>
+          <ul className="rows">{related.map((r) => <DocRow key={docKey(r)} doc={r} lang={lang} brief />)}</ul>
         </section>
       )}
     </>

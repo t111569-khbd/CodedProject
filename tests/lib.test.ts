@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DOCUMENTS } from "../data/documents.ts";
 import { JOBS, TOPICS } from "../data/lists.ts";
+import { toDocs, type DocRow } from "../lib/library.ts";
+import { docKey } from "../lib/types.ts";
 import { EMPTY_QUERY, markMatches, searchDocs, type Query } from "../lib/search.ts";
 import { cleanText, extractFields } from "../lib/extract.ts";
 import { readFileSync } from "node:fs";
@@ -12,9 +14,10 @@ import { removeMarks, shortenJoins } from "../lib/clean-scan.ts";
 import { piecesToText } from "../lib/lines.ts";
 import { maskCivilIds } from "../lib/text.ts";
 import { rewrite, toPlain } from "../lib/rewrite.ts";
-import { toCsv } from "../lib/format.ts";
+import { textProps, toCsv } from "../lib/format.ts";
 
-const find = (q: Partial<Query>) => searchDocs(DOCUMENTS, { ...EMPTY_QUERY, ...q }).map((d) => d.id);
+const LISTS = { jobs: JOBS, topics: TOPICS };
+const find = (q: Partial<Query>) => searchDocs(DOCUMENTS, { ...EMPTY_QUERY, ...q }, LISTS).map((d) => d.id);
 
 test("data is consistent and holds no civil IDs", () => {
   assert.equal(new Set(DOCUMENTS.map((d) => d.id)).size, DOCUMENTS.length);
@@ -23,7 +26,7 @@ test("data is consistent and holds no civil IDs", () => {
     assert.ok(d.date.startsWith(d.year));
     assert.ok(TOPICS.some((x) => x.id === d.topic));
     for (const j of d.jobs) assert.ok(JOBS.some((x) => x.id === j));
-    for (const r of d.related) assert.ok(DOCUMENTS.some((x) => x.id === r), `${d.id} -> ${r}`);
+    for (const r of d.related) assert.ok(DOCUMENTS.some((x) => docKey(x) === r), `${d.id} -> ${r}`);
     assert.equal(d.body.ar.length, d.body.en.length);
     assert.equal(!!d.memo, d.type === "law");
     assert.equal(maskCivilIds(JSON.stringify(d)).count, 0);
@@ -32,7 +35,7 @@ test("data is consistent and holds no civil IDs", () => {
 
 test("one word finds all three types", () => {
   for (const q of ["إجازة", "الاجازات", "leave"]) {
-    const types = new Set(searchDocs(DOCUMENTS, { ...EMPTY_QUERY, q }).map((d) => d.type));
+    const types = new Set(searchDocs(DOCUMENTS, { ...EMPTY_QUERY, q }, LISTS).map((d) => d.type));
     assert.equal(types.size, 3, q);
   }
 });
@@ -60,7 +63,7 @@ test("highlight keeps the original letters", () => {
 });
 
 test("reads fields from Arabic text", () => {
-  const r = extractFields("قرار رقم (٦٣٣) لسنة ٢٠٢٥\nبشأن تنظيم الدورات التدريبية للموظفين\nالمرجع: CS-D/633/25\nالتاريخ: 15/09/2025\nالمادة 1\nوفق القانون رقم 5 لسنة 2001 يعد مسؤول التدريب الخطة. 290000000000");
+  const r = extractFields("قرار رقم (٦٣٣) لسنة ٢٠٢٥\nبشأن تنظيم الدورات التدريبية للموظفين\nالمرجع: CS-D/633/25\nالتاريخ: 15/09/2025\nالمادة 1\nوفق القانون رقم 5 لسنة 2001 يعد مسؤول التدريب الخطة. 290000000000", LISTS);
   assert.deepEqual(
     [r.type, r.number, r.year, r.reference, r.date, r.title, r.topic, r.jobs, r.lang, r.hiddenIds],
     ["decision", "633", "2025", "CS-D/633/25", "2025-09-15", "تنظيم الدورات التدريبية للموظفين", "training", ["training-officer"], "ar", 1],
@@ -69,7 +72,7 @@ test("reads fields from Arabic text", () => {
 });
 
 test("reads a law and splits its memorandum", () => {
-  const r = extractFields("Law No. 77 of 2023\nConcerning annual leave\nReference: X/77\nArticle 1\nText.\nExplanatory Memorandum\nWhy.");
+  const r = extractFields("Law No. 77 of 2023\nConcerning annual leave\nReference: X/77\nArticle 1\nText.\nExplanatory Memorandum\nWhy.", LISTS);
   assert.deepEqual([r.type, r.number, r.year, r.title, r.memo, r.lang], ["law", "77", "2023", "annual leave", "Why.", "en"]);
 });
 
@@ -81,7 +84,7 @@ test("rephrasing", () => {
 });
 
 test("CSV blocks formulas and escapes quotes", () => {
-  const csv = toCsv([{ ...DOCUMENTS[0], reference: '=1+"2"' }], "en", ["h"], "http://x");
+  const csv = toCsv([{ ...DOCUMENTS[0], reference: '=1+"2"' }], "en", LISTS, ["h"], ["In force", "Cancelled"], "http://x");
   assert.ok(csv.includes(`"'=1+""2"""`));
 });
 
@@ -90,8 +93,8 @@ test("repairs common PDF text faults", () => {
   assert.equal(cleanText("بثلاثين يوما.ً"), "بثلاثين يوماً.");
   assert.equal(cleanText("نص\nً\nيف نص وحىت"), "نص\nفي نص وحتى");
   assert.equal(cleanText("أ\n\nب"), "أ\n\nب");
-  assert.equal(extractFields("تعميم رقم 9 لسنة 2024\nصدر في 22 يوليو 2024").date, "2024-07-22");
-  assert.equal(extractFields("Circular No. 9 of 2024\nIssued 3 March 2024").date, "2024-03-03");
+  assert.equal(extractFields("تعميم رقم 9 لسنة 2024\nصدر في 22 يوليو 2024", LISTS).date, "2024-07-22");
+  assert.equal(extractFields("Circular No. 9 of 2024\nIssued 3 March 2024", LISTS).date, "2024-03-03");
   assert.equal(cleanText("(1) one (2)"), "(1) one (2)");
   const long = "The specialist shall inform each employee of the balance within a period";
   assert.equal(cleanText(`Article 2\n${long}\nof ten days.\nArticle 3`), `Article 2\n${long} of ten days.\nArticle 3`);
@@ -104,9 +107,9 @@ test("PDF pieces on one line are joined in reading order", () => {
 });
 
 test("an unclear scanned number is never replaced by a cited one", () => {
-  const r = extractFields("قرار رقم ؟؟؟ لسنة 2024\nبشأن تنظيم التدريب للموظفين\nالمادة 1\nوفق القانون رقم 47 لسنة 1986 يعمل به.");
+  const r = extractFields("قرار رقم ؟؟؟ لسنة 2024\nبشأن تنظيم التدريب للموظفين\nالمادة 1\nوفق القانون رقم 47 لسنة 1986 يعمل به.", LISTS);
   assert.deepEqual([r.type, r.number, r.year], ["decision", "", "2024"]);
-  assert.equal(extractFields("هران رق لسنة\nبشأن تنظيم التدريب\nالمادة 1\nوفق القانون رقم 47 لسنة 1986").number, "");
+  assert.equal(extractFields("هران رق لسنة\nبشأن تنظيم التدريب\nالمادة 1\nوفق القانون رقم 47 لسنة 1986", LISTS).number, "");
 });
 
 const word = (text: string, confidence: number, x0: number, x1: number): ScanWord => ({ text, confidence, bbox: { x0, x1, y0: 0, y1: 40 } });
@@ -203,6 +206,20 @@ test("scan: a doubtful word is found in the tidied text", () => {
 
 test("lists, headings on two lines and deadlines", () => {
   assert.equal(cleanText("1) محرر\n2) مترجم (أول)"), "1) محرر\n2) مترجم (أول)");
-  const r = extractFields("تعميم رقم 48 لسنة 2016\nبشأن\nالإعلان عن دورات تدريبية\n1) آخر موعد للتقديم: 2016/07/19");
+  const r = extractFields("تعميم رقم 48 لسنة 2016\nبشأن\nالإعلان عن دورات تدريبية\n1) آخر موعد للتقديم: 2016/07/19", LISTS);
   assert.deepEqual([r.title, r.date, r.year], ["الإعلان عن دورات تدريبية", "", "2016"]);
+});
+
+test("database rows become documents, and missing English falls back to Arabic", () => {
+  const row: DocRow = {
+    id: 1, type: "law", number: "7", year: 2020, status: "cancelled", issue_date: null, reference: null, topic_id: null,
+    job_ids: null, related_ids: [2, 99], title_ar: "قانون", title_en: "Law", body_ar: ["نص"], body_en: null, memo_ar: ["مذكرة"], memo_en: null,
+  };
+  // The same number and year, but another type.
+  const [law, decision] = toDocs([row, { ...row, id: 2, type: "decision", status: "in_force", related_ids: [1], body_en: ["Text"], memo_ar: null }]);
+  assert.deepEqual([law.related, decision.related], [["decision/7-2020"], ["law/7-2020"]]);
+  assert.deepEqual([law.cancelled, decision.cancelled, law.year, law.date, law.topic, law.jobs], [true, false, "2020", "", "", []]);
+  assert.deepEqual([law.body.en, law.memo?.en, law.noEnglish], [["نص"], ["مذكرة"], ["body", "memo"]]);
+  assert.deepEqual([decision.body.en, decision.memo, decision.noEnglish], [["Text"], undefined, undefined]);
+  assert.deepEqual([textProps(law, "body", "en"), textProps(law, "title", "en"), textProps(law, "body", "ar")], [{ lang: "ar", dir: "rtl" }, {}, {}]);
 });

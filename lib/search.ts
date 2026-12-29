@@ -1,4 +1,4 @@
-import { JOBS, TOPICS, jobById, topicById } from "../data/lists.ts";
+import { byId, type Lists } from "./library.ts";
 import { isGregorian } from "./hijri.ts";
 import type { Doc, DocType, Lang } from "./types.ts";
 import { fold, foldWithMap } from "./text.ts";
@@ -42,13 +42,16 @@ export function terms(q: string): string[] {
 }
 
 type Haystack = Record<Exclude<Field, "all">, string>;
-const cache = new WeakMap<Doc, Haystack>();
+/** Prepared text of each document, kept for as long as the same lists are used. */
+const caches = new WeakMap<Lists, WeakMap<Doc, Haystack>>();
 
-function haystack(doc: Doc): Haystack {
+function haystack(doc: Doc, lists: Lists): Haystack {
+  const cache = caches.get(lists) ?? new WeakMap<Doc, Haystack>();
+  caches.set(lists, cache);
   const hit = cache.get(doc);
   if (hit) return hit;
-  const topic = topicById(doc.topic);
-  const jobs = doc.jobs.map(jobById);
+  const topic = byId(lists.topics, doc.topic);
+  const jobs = doc.jobs.map((id) => byId(lists.jobs, id));
   const both = (p?: { ar: string[]; en: string[] }) => (p ? [...p.ar, ...p.en].join("\n") : "");
   const made: Haystack = {
     number: doc.number,
@@ -67,8 +70,8 @@ const WEIGHT: Record<keyof Haystack, number> = {
   number: 100, year: 60, reference: 50, title: 40, topic: 25, job: 25, text: 10,
 };
 
-function termScore(doc: Doc, term: string, field: Field): number {
-  const hay = haystack(doc);
+function termScore(doc: Doc, term: string, field: Field, lists: Lists): number {
+  const hay = haystack(doc, lists);
   const fields = field === "all" ? (Object.keys(WEIGHT) as (keyof Haystack)[]) : [field];
   let score = 0;
   for (const f of fields) {
@@ -85,7 +88,7 @@ function termScore(doc: Doc, term: string, field: Field): number {
 }
 
 /** Every word must match somewhere. Best matches first, then newest. */
-export function searchDocs(docs: Doc[], query: Query): Doc[] {
+export function searchDocs(docs: Doc[], query: Query, lists: Lists): Doc[] {
   const words = query.field === "reference" ? [fold(query.q).trim()].filter(Boolean) : terms(query.q);
   if (query.q.trim() && !words.length) return [];
   const scored: { doc: Doc; score: number }[] = [];
@@ -98,7 +101,7 @@ export function searchDocs(docs: Doc[], query: Query): Doc[] {
     let score = 0;
     let ok = true;
     for (const w of words) {
-      const s = termScore(doc, w, query.field);
+      const s = termScore(doc, w, query.field, lists);
       if (!s) { ok = false; break; }
       score += s;
     }
@@ -142,7 +145,7 @@ export function snippet(doc: Doc, q: string, lang: Lang): string {
 
 export const yearsOf = (docs: Doc[]) => [...new Set(docs.map((d) => d.year).filter(Boolean))].sort().reverse();
 
-export function parseQuery(params: Record<string, string | string[] | undefined>): Query {
+export function parseQuery(params: Record<string, string | string[] | undefined>, lists: Lists): Query {
   const get = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
   const field = get("field") as Field;
   const type = get("type") as DocType;
@@ -152,8 +155,8 @@ export function parseQuery(params: Record<string, string | string[] | undefined>
     type: ["decision", "law", "circular"].includes(type) ? type : "",
     year: get("year"),
     date: isGregorian(get("date")) ? get("date") : "",
-    topic: TOPICS.some((t) => t.id === get("topic")) ? get("topic") : "",
-    job: JOBS.some((j) => j.id === get("job")) ? get("job") : "",
+    topic: byId(lists.topics, get("topic")) ? get("topic") : "",
+    job: byId(lists.jobs, get("job")) ? get("job") : "",
   };
 }
 

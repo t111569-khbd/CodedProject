@@ -1,6 +1,6 @@
-import type { Text } from "../lib/types.ts";
+import type { Entry, Topic } from "../lib/library.ts";
 
-type Entry = Text & { id: string };
+// The site reads both lists from Supabase. These copies are what the database was filled with, and the tests use them.
 
 /** Made-up sample list of job titles. Replace with the approved list when it is available. */
 export const JOBS: Entry[] = [
@@ -14,7 +14,7 @@ export const JOBS: Entry[] = [
   { id: "training-officer", ar: "مسؤول تدريب", en: "Training officer" },
 ];
 
-export const TOPICS: (Entry & { keywords: string[] })[] = [
+export const TOPICS: Topic[] = [
   { id: "leave", ar: "الإجازات", en: "Leave", keywords: ["إجازة", "إجازات", "leave"] },
   { id: "attendance", ar: "الدوام والحضور", en: "Working hours", keywords: ["دوام", "حضور", "بصمة", "attendance", "working hours"] },
   { id: "pay", ar: "الرواتب والبدلات", en: "Pay and allowances", keywords: ["راتب", "رواتب", "بدل", "مكافأة", "allowance", "salary", "pay"] },
@@ -25,5 +25,3 @@ export const TOPICS: (Entry & { keywords: string[] })[] = [
   { id: "digital", ar: "الخدمات الرقمية", en: "Digital services", keywords: ["إلكتروني", "رقمي", "بيانات", "electronic", "digital", "data"] },
 ];
 
-export const jobById = (id: string) => JOBS.find((j) => j.id === id);
-export const topicById = (id: string) => TOPICS.find((t) => t.id === id);

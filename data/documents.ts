@@ -3,11 +3,12 @@ import type { Doc } from "../lib/types.ts";
 /**
  * MADE-UP DATA ONLY. Every number, date, reference and text below is invented.
  * None of it is a real law, decision or circular.
+ * The site reads its documents from Supabase. This copy is what the database was filled with, and the tests use it.
  */
 export const DOCUMENTS: Doc[] = [
   {
     id: "412-2021", type: "decision", number: "412", year: "2021", date: "2021-03-14", reference: "CS-D/412/21",
-    topic: "attendance", jobs: ["hr-specialist", "systems-analyst", "department-head"], related: ["905-2019", "37-2024"],
+    topic: "attendance", jobs: ["hr-specialist", "systems-analyst", "department-head"], related: ["law/905-2019", "law/37-2024"],
     title: { ar: "تنظيم ساعات العمل المرنة في الجهات الحكومية", en: "Organising flexible working hours in government bodies" },
     body: {
       ar: [
@@ -26,7 +27,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "268-2022", type: "decision", number: "268", year: "2022", date: "2022-06-05", reference: "CS-D/268/22",
-    topic: "pay", jobs: ["civil-engineer", "accountant"], related: ["118-2020", "52-2023"],
+    topic: "pay", jobs: ["civil-engineer", "accountant"], related: ["law/118-2020", "circular/52-2023"],
     title: { ar: "ضوابط صرف بدل طبيعة العمل للوظائف الهندسية", en: "Rules for paying the nature-of-work allowance to engineering posts" },
     body: {
       ar: [
@@ -45,7 +46,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "731-2023", type: "decision", number: "731", year: "2023", date: "2023-09-18", reference: "CS-D/731/23",
-    topic: "promotion", jobs: ["hr-specialist", "department-head", "legal-researcher"], related: ["905-2019", "64-2022"],
+    topic: "promotion", jobs: ["hr-specialist", "department-head", "legal-researcher"], related: ["law/905-2019", "law/64-2022"],
     title: { ar: "معايير الترقية بالاختيار وربطها بتقييم الأداء", en: "Criteria for merit promotion and its link to performance appraisal" },
     body: {
       ar: [
@@ -64,7 +65,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "159-2024", type: "decision", number: "159", year: "2024", date: "2024-02-11", reference: "CS-D/159/24",
-    topic: "training", jobs: ["training-officer", "systems-analyst", "accountant"], related: ["731-2023", "88-2025"],
+    topic: "training", jobs: ["training-officer", "systems-analyst", "accountant"], related: ["decision/731-2023", "circular/88-2025"],
     title: { ar: "الحد الأدنى السنوي لساعات التدريب للموظفين", en: "Minimum yearly training hours for employees" },
     body: {
       ar: [
@@ -81,7 +82,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "346-2025", type: "decision", number: "346", year: "2025", date: "2025-05-20", reference: "CS-D/346/25",
-    topic: "leave", jobs: ["hr-specialist", "admin-secretary"], related: ["118-2020", "203-2021"],
+    topic: "leave", jobs: ["hr-specialist", "admin-secretary"], related: ["law/118-2020", "circular/203-2021"],
     title: { ar: "إجراءات طلب الإجازة الدورية وتأجيلها", en: "Steps for requesting and postponing annual leave" },
     body: {
       ar: [
@@ -98,7 +99,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "905-2019", type: "law", number: "905", year: "2019", date: "2019-11-03", reference: "CS-L/905/19",
-    topic: "hiring", jobs: ["hr-specialist", "legal-researcher", "department-head"], related: ["412-2021", "731-2023"],
+    topic: "hiring", jobs: ["hr-specialist", "legal-researcher", "department-head"], related: ["decision/412-2021", "decision/731-2023"],
     title: { ar: "قانون تنظيم شغل الوظائف العامة", en: "Law on filling public posts" },
     body: {
       ar: [
@@ -129,7 +130,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "118-2020", type: "law", number: "118", year: "2020", date: "2020-07-22", reference: "CS-L/118/20",
-    topic: "leave", jobs: ["hr-specialist", "admin-secretary", "accountant"], related: ["346-2025", "268-2022"],
+    topic: "leave", jobs: ["hr-specialist", "admin-secretary", "accountant"], related: ["decision/346-2025", "decision/268-2022"],
     title: { ar: "قانون الإجازات الوظيفية", en: "Law on employee leave" },
     body: {
       ar: [
@@ -160,7 +161,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "64-2022", type: "law", number: "64", year: "2022", date: "2022-12-08", reference: "CS-L/064/22",
-    topic: "conduct", jobs: ["legal-researcher", "department-head"], related: ["731-2023", "519-2022"],
+    topic: "conduct", jobs: ["legal-researcher", "department-head"], related: ["decision/731-2023", "circular/519-2022"],
     title: { ar: "قانون السلوك الوظيفي والمساءلة التأديبية", en: "Law on conduct and disciplinary accountability" },
     body: {
       ar: [
@@ -191,7 +192,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "37-2024", type: "law", number: "37", year: "2024", date: "2024-04-30", reference: "CS-L/037/24",
-    topic: "digital", jobs: ["systems-analyst", "admin-secretary", "legal-researcher"], related: ["412-2021", "88-2025"],
+    topic: "digital", jobs: ["systems-analyst", "admin-secretary", "legal-researcher"], related: ["decision/412-2021", "circular/88-2025"],
     title: { ar: "قانون المعاملات الوظيفية الإلكترونية", en: "Law on electronic employment transactions" },
     body: {
       ar: [
@@ -220,7 +221,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "203-2021", type: "circular", number: "203", year: "2021", date: "2021-10-12", reference: "CS-C/203/21",
-    topic: "leave", jobs: ["hr-specialist", "admin-secretary"], related: ["118-2020", "346-2025"],
+    topic: "leave", jobs: ["hr-specialist", "admin-secretary"], related: ["law/118-2020", "decision/346-2025"],
     title: { ar: "تحديث أرصدة الإجازات قبل نهاية السنة", en: "Updating leave balances before the end of the year" },
     body: {
       ar: [
@@ -237,7 +238,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "519-2022", type: "circular", number: "519", year: "2022", date: "2022-08-29", reference: "CS-C/519/22",
-    topic: "conduct", jobs: ["department-head", "admin-secretary"], related: ["64-2022"],
+    topic: "conduct", jobs: ["department-head", "admin-secretary"], related: ["law/64-2022"],
     title: { ar: "الالتزام بالمظهر والسلوك المهني في أماكن العمل", en: "Professional appearance and conduct in the workplace" },
     body: {
       ar: [
@@ -254,7 +255,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "52-2023", type: "circular", number: "52", year: "2023", date: "2023-01-17", reference: "CS-C/052/23",
-    topic: "pay", jobs: ["accountant"], related: ["268-2022"],
+    topic: "pay", jobs: ["accountant"], related: ["decision/268-2022"],
     title: { ar: "مواعيد إقفال كشوف الرواتب الشهرية", en: "Closing dates for monthly payroll records" },
     body: {
       ar: [
@@ -271,7 +272,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "277-2024", type: "circular", number: "277", year: "2024", date: "2024-11-06", reference: "CS-C/277/24",
-    topic: "attendance", jobs: [], related: ["412-2021"],
+    topic: "attendance", jobs: [], related: ["decision/412-2021"],
     title: { ar: "ساعات العمل خلال فترة الصيف", en: "Working hours during the summer period" },
     body: {
       ar: [
@@ -286,7 +287,7 @@ export const DOCUMENTS: Doc[] = [
   },
   {
     id: "88-2025", type: "circular", number: "88", year: "2025", date: "2025-02-24", reference: "CS-C/088/25",
-    topic: "digital", jobs: ["systems-analyst", "training-officer"], related: ["37-2024", "159-2024"],
+    topic: "digital", jobs: ["systems-analyst", "training-officer"], related: ["law/37-2024", "decision/159-2024"],
     title: { ar: "التدريب على حماية البيانات والأنظمة الإلكترونية", en: "Training on data protection and electronic systems" },
     body: {
       ar: [
@@ -302,5 +303,3 @@ export const DOCUMENTS: Doc[] = [
     },
   },
 ];
-
-export const findDocument = (id: string) => DOCUMENTS.find((d) => d.id === id);

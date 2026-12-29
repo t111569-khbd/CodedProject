@@ -67,6 +67,9 @@ a.chip:hover { text-decoration: underline; }
 .chip-check { min-height: 2.75rem; cursor: pointer; }
 .note { padding: 0.75rem 1rem; background: #dfe8f5; border-radius: var(--radius); margin-block-end: 1rem; }
 .note-warn { background: var(--circular-soft); }
+.note-cancelled { background: #fbe3e1; color: #7a130d; font-weight: 500; }
+.tag-cancelled { display: inline-block; padding: 0 0.5rem; border: 1px solid #b3261e; border-radius: var(--radius); background: #fbe3e1; color: #7a130d; font-size: 0.8125rem; line-height: 1.6; }
+.document > .note { margin-block-start: 1rem; }
 .note-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .error { padding: 0.75rem 1rem; margin-block-end: 1rem; background: #fdeae8; border: 1px solid #b3261e; border-radius: var(--radius); }
 

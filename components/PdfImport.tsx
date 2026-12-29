@@ -8,6 +8,7 @@ import { saveDoc } from "@/lib/saved";
 import { maskCivilIds } from "@/lib/text";
 import { docPath, type Doc, type Lang } from "@/lib/types";
 import { ExtractedForm } from "./ExtractedForm";
+import { useLists } from "./ListsProvider";
 import { PdfDrop } from "./PdfDrop";
 import { ReadingProgress } from "./ReadingProgress";
 
@@ -24,6 +25,7 @@ const mask = (text: string) => maskCivilIds(text).text;
 export function PdfImport({ lang }: { lang: Lang }) {
   const d = t(lang);
   const router = useRouter();
+  const lists = useLists();
   const [state, setState] = useState<State>({ step: "choose" });
   const running = useRef<AbortController>(null);
   // Stop reading when the user leaves the page.
@@ -40,7 +42,7 @@ export function PdfImport({ lang }: { lang: Lang }) {
     try {
       const { text, scans } = await readPdf(await getFile(), (progress) => setState({ step: "reading", progress }), control.signal);
       if (control.signal.aborted) return release(scans);
-      setState({ step: "review", found: extractFields(text), scans, failed: false });
+      setState({ step: "review", found: extractFields(text, lists), scans, failed: false });
     } catch (error) {
       if (control.signal.aborted) return;
       setState({ step: "choose", problem: error instanceof PdfError ? error.problem : "broken" });

@@ -1,26 +1,27 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { DOCUMENTS } from "@/data/documents";
 import { t } from "@/lib/dictionary";
 import { useSavedDocs } from "@/lib/saved";
 import { EMPTY_QUERY, searchDocs, toParams, yearsOf, type Query } from "@/lib/search";
-import type { DocType, Lang } from "@/lib/types";
+import { docKey, type Doc, type DocType, type Lang } from "@/lib/types";
 import { Button } from "./Button";
 import { DocRow } from "./DocRow";
 import { ExportBar } from "./ExportBar";
 import { FilterBar } from "./FilterBar";
+import { useLists } from "./ListsProvider";
 import { TypeTabs } from "./TypeTabs";
 
 /** Search box, filters, results and export. Used by the search page and by each section. */
-export function DocBrowser({ lang, initial, fixedType }: { lang: Lang; initial: Query; fixedType?: DocType }) {
+export function DocBrowser({ lang, docs: stored, initial, fixedType }: { lang: Lang; docs: Doc[]; initial: Query; fixedType?: DocType }) {
   const d = t(lang);
   const saved = useSavedDocs();
+  const lists = useLists();
   const [query, setQuery] = useState(initial);
   // A date conversion can finish after other filters have changed, so always build on the newest search.
   const latest = useRef(initial);
 
-  const docs = useMemo(() => [...saved, ...DOCUMENTS], [saved]);
-  const allTypes = useMemo(() => searchDocs(docs, { ...query, type: "" }), [docs, query]);
+  const docs = useMemo(() => [...saved, ...stored], [saved, stored]);
+  const allTypes = useMemo(() => searchDocs(docs, { ...query, type: "" }, lists), [docs, query, lists]);
   const results = query.type ? allTypes.filter((x) => x.type === query.type) : allTypes;
   const count = (type: DocType) => allTypes.filter((x) => x.type === type).length;
 
@@ -48,7 +49,7 @@ export function DocBrowser({ lang, initial, fixedType }: { lang: Lang; initial: 
           {results.length > 0 && <ExportBar docs={results} lang={lang} />}
         </div>
         {results.length > 0
-          ? <ul className="rows">{results.map((doc) => <DocRow key={doc.id} doc={doc} lang={lang} q={query.q} />)}</ul>
+          ? <ul className="rows">{results.map((doc) => <DocRow key={docKey(doc)} doc={doc} lang={lang} q={query.q} />)}</ul>
           : (
             <div className="empty">
               <p>{d.emptyText}</p>

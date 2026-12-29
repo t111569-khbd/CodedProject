@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { printArea } from "@/lib/browser";
 import { t } from "@/lib/dictionary";
-import { citation, partLabel } from "@/lib/format";
+import { citation, partLabel, partLang } from "@/lib/format";
 import { rewrite, STYLES, type Style } from "@/lib/rewrite";
 import type { Doc, Lang } from "@/lib/types";
 import { Button } from "./Button";
@@ -14,12 +14,13 @@ export function RewritePanel({ doc, lang, addNumber, onClose }: {
   doc: Doc; lang: Lang; addNumber: (text: string) => string; onClose: () => void;
 }) {
   const d = t(lang);
-  const textLang = doc.savedLang ?? lang;
+  const langOf = (part: string) => partLang(doc, part === "memo" ? "memo" : "body", lang);
   const make = (style: Style, part: string) =>
-    rewrite(part === "all" ? doc.body[lang] : part === "memo" ? doc.memo?.[lang] ?? [] : [doc.body[lang][Number(part)]], style, doc, textLang);
+    rewrite(part === "all" ? doc.body[lang] : part === "memo" ? doc.memo?.[lang] ?? [] : [doc.body[lang][Number(part)]], style, doc, langOf(part));
   const [style, setStyle] = useState<Style>("plain");
   const [part, setPart] = useState("all");
   const [text, setText] = useState(() => make("plain", "all"));
+  const textLang = langOf(part);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
