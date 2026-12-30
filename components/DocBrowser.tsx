@@ -4,6 +4,7 @@ import { t } from "@/lib/dictionary";
 import { useSavedDocs } from "@/lib/saved";
 import { EMPTY_QUERY, searchDocs, toParams, yearsOf, type Query } from "@/lib/search";
 import { docKey, type Doc, type DocType, type Lang } from "@/lib/types";
+import { useAccountId } from "./AccountProvider";
 import { Button } from "./Button";
 import { DocRow } from "./DocRow";
 import { ExportBar } from "./ExportBar";
@@ -14,7 +15,7 @@ import { TypeTabs } from "./TypeTabs";
 /** Search box, filters, results and export. Used by the search page and by each section. */
 export function DocBrowser({ lang, docs: stored, initial, fixedType }: { lang: Lang; docs: Doc[]; initial: Query; fixedType?: DocType }) {
   const d = t(lang);
-  const saved = useSavedDocs();
+  const saved = useSavedDocs(useAccountId());
   const lists = useLists();
   const [query, setQuery] = useState(initial);
   // A date conversion can finish after other filters have changed, so always build on the newest search.

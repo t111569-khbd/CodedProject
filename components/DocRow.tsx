@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { t } from "@/lib/dictionary";
 import { jobNames, textProps, topicName } from "@/lib/format";
 import { snippet } from "@/lib/search";
@@ -9,7 +10,7 @@ import { Highlight } from "./Highlight";
 import { useLists } from "./ListsProvider";
 import { NumberPlate } from "./NumberPlate";
 
-export function DocRow({ doc, lang, q = "", brief }: { doc: Doc; lang: Lang; q?: string; brief?: boolean }) {
+export function DocRow({ doc, lang, q = "", brief, children }: { doc: Doc; lang: Lang; q?: string; brief?: boolean; children?: ReactNode }) {
   const d = t(lang);
   const lists = useLists();
   const jobs = jobNames(doc, lang, lists);
@@ -30,6 +31,7 @@ export function DocRow({ doc, lang, q = "", brief }: { doc: Doc; lang: Lang; q?:
           </span>
         </span>
       </Link>
+      {children}
     </li>
   );
 }

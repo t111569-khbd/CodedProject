@@ -15,10 +15,17 @@ Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 
 - `app/[lang]` screens, one address per language
 - `components` small reusable parts
-- Documents, topics and job titles are read from Supabase by `lib/db.ts`. Changes there appear after about a minute
+- Every page needs a signed-in user. `proxy.ts` sends signed-out visitors to the sign-in page, and each page checks again with `requireProfile`
+- Accounts use Supabase Auth with email and password. "Confirm email" must be off in Supabase, under Authentication > Sign In / Providers
+- `profiles` holds each user's name, department and phone number. `departments` holds the list to choose from
+- Two roles: `user` and `admin`, in `profiles.role`. Admins manage documents, users, topics, job titles and departments under `/manage`, which also shows a dashboard. Its numbers come from `lib/dashboard.ts`. The database enforces this, and always keeps at least one active admin
+- `profiles.status`: `active`, `frozen` (reads only) or `suspended` (cannot sign in)
+- Make accounts on the sign-up page. Supabase refuses accounts without a name, department and phone number
+- Files are kept in two private Supabase buckets of 10 MB per file. `document-files` holds files that admins add to a document, and every signed-in user can open them. `user-files` holds each user's own files. Their names are in `document_files` and `user_files`. Profile pictures are in a third private bucket, `profile-pictures`, open to their owner and to admins. The accepted types are in `lib/files.ts` and in the bucket settings
+- Documents, topics and job titles are read from Supabase by `lib/db.ts` as the signed-in user
 - `data/documents.ts` and `data/lists.ts` hold the made-up data the database was filled with. Only the tests use them
 - `lib` search, PDF reading, rephrasing, translations
 - Scanned PDFs are read in the browser with Tesseract. `npm install` copies its files to `public/ocr`
 - Arabic digits (٠-٩) in scans are read by `lib/digits.ts`, using shapes in `data/digit-samples.json`
 - Hijri and Gregorian dates are converted by the Aladhan service (`lib/hijri.ts`). Only the date is sent
-- Documents added from a PDF are kept in the visitor's own browser (local storage)
+- Documents added from a PDF are kept in the user's own browser (local storage), apart for each account

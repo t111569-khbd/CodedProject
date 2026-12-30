@@ -12,7 +12,7 @@ import { Paragraphs, PlainText } from "./Paragraphs";
 import { ReaderTools } from "./ReaderTools";
 import { RewritePanel } from "./RewritePanel";
 
-export function DocReader({ doc, related = [], lang, children }: { doc: Doc; related?: Doc[]; lang: Lang; children?: ReactNode }) {
+export function DocReader({ doc, related = [], files, lang, children }: { doc: Doc; related?: Doc[]; files?: ReactNode; lang: Lang; children?: ReactNode }) {
   const d = t(lang);
   const [withNumber, setWithNumber] = useState(true);
   const [rewriting, setRewriting] = useState(false);
@@ -66,6 +66,7 @@ export function DocReader({ doc, related = [], lang, children }: { doc: Doc; rel
         </article>
         {rewriting && <RewritePanel doc={doc} lang={lang} addNumber={addNumber} onClose={() => setRewriting(false)} />}
       </div>
+      {files && <section className="block no-print"><h2>{d.files}</h2>{files}</section>}
       {related.length > 0 && (
         <section className="block no-print">
           <h2>{d.related}</h2>

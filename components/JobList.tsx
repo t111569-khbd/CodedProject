@@ -4,10 +4,11 @@ import { t } from "@/lib/dictionary";
 import type { Entry } from "@/lib/library";
 import { useSavedDocs } from "@/lib/saved";
 import type { Lang } from "@/lib/types";
+import { useAccountId } from "./AccountProvider";
 
 /** `used` holds the job ids of every stored document, repeated once for each document. */
 export function JobList({ lang, jobs, used }: { lang: Lang; jobs: Entry[]; used: string[] }) {
-  const all = [...useSavedDocs().flatMap((x) => x.jobs), ...used];
+  const all = [...useSavedDocs(useAccountId()).flatMap((x) => x.jobs), ...used];
   return (
     <ul className="jobs">
       {jobs.map((job) => (

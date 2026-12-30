@@ -6,7 +6,7 @@ export function NumberPlate({ doc, lang, large }: { doc: Doc; lang: Lang; large?
   return (
     <span className={`plate${large ? " plate-large" : ""}`} data-type={doc.type}>
       <span className="plate-type">{t(lang).types[doc.type]}</span>
-      <span className="plate-number">{doc.number}</span>
+      <span className={`plate-number${doc.number.length > 4 ? " plate-number-long" : ""}`}>{doc.number}</span>
       <span className="plate-year">{doc.year}</span>
     </span>
   );

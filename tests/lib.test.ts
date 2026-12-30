@@ -14,6 +14,11 @@ import { removeMarks, shortenJoins } from "../lib/clean-scan.ts";
 import { piecesToText } from "../lib/lines.ts";
 import { maskCivilIds } from "../lib/text.ts";
 import { rewrite, toPlain } from "../lib/rewrite.ts";
+import { accountPath, checkValues, cleanPhone, readValues, safeNext } from "../lib/account.ts";
+import { checkDoc, readDoc } from "../lib/document-form.ts";
+import { checkFile, checkPicture, cleanName, matchesType, MAX_FILE, sizeLabel } from "../lib/files.ts";
+import { summarize } from "../lib/dashboard.ts";
+import { checkEntry, newId, readEntry } from "../lib/list-form.ts";
 import { textProps, toCsv } from "../lib/format.ts";
 
 const LISTS = { jobs: JOBS, topics: TOPICS };
@@ -222,4 +227,91 @@ test("database rows become documents, and missing English falls back to Arabic",
   assert.deepEqual([law.body.en, law.memo?.en, law.noEnglish], [["نص"], ["مذكرة"], ["body", "memo"]]);
   assert.deepEqual([decision.body.en, decision.memo, decision.noEnglish], [["Text"], undefined, undefined]);
   assert.deepEqual([textProps(law, "body", "en"), textProps(law, "title", "en"), textProps(law, "body", "ar")], [{ lang: "ar", dir: "rtl" }, {}, {}]);
+});
+
+test("account forms accept good values and name the bad fields", () => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries({ name: "  Sample   Person ", email: " Sample@Example.com ", password: "12345678", department: "finance", phone: "+965 ٥٠٠٠ ٠٠١٢" })) data.set(k, v);
+  const values = readValues(data);
+  assert.deepEqual(values, { name: "Sample Person", email: "sample@example.com", password: "12345678", department: "finance", phone: "50000012" });
+  assert.equal(checkValues(values, ["name", "email", "password", "department", "phone"]), undefined);
+  assert.deepEqual(checkValues({ name: "x", email: "a@b", password: "123", department: "", phone: "500" }, ["name", "email", "password", "department", "phone"]),
+    { name: "name", email: "email", password: "password", department: "required", phone: "phone" });
+  assert.equal(cleanPhone("96512345"), "96512345");
+});
+
+test("after signing in, only pages of this site open", () => {
+  assert.equal(safeNext("/ar/search?q=1", "en"), "/en/search?q=1");
+  assert.equal(safeNext("/en", "ar"), "/ar");
+  for (const bad of ["https://example.com", "//example.com", "/arx", "/ar\\x", "/en/signin?next=/en", undefined, ["/en/jobs"]]) assert.equal(safeNext(bad, "en"), "/en");
+  assert.equal(accountPath("signin", "en", "/en/jobs"), "/en/signin?next=%2Fen%2Fjobs");
+  assert.equal(accountPath("signup", "ar"), "/ar/signup");
+});
+
+test("the document form reads lines as paragraphs and names the bad fields", () => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries({ type: "decision", number: "٤١٢", year: "2021", title_ar: " عنوان ", body_ar: "أول\n\n ثان ", memo_ar: "مذكرة", issue_date: "2021-02-03" })) data.set(k, v);
+  data.append("related_ids", "3"); data.append("related_ids", "x");
+  const doc = readDoc(data);
+  assert.equal(checkDoc(doc), undefined);
+  assert.deepEqual([doc.number, doc.year, doc.body_ar, doc.body_en, doc.memo_ar, doc.related_ids, doc.status], ["412", 2021, ["أول", "ثان"], null, null, [3], "in_force"]);
+  assert.deepEqual(checkDoc({ ...doc, type: "x" as "law", number: "", year: NaN, issue_date: "2021-13-40", title_ar: "", body_ar: [], body_en: ["ID 000000000000"] }),
+    { body_en: "civilId", type: "required", number: "required", year: "docYear", issue_date: "date", title_ar: "required", body_ar: "required" });
+});
+
+test("list entries need a new name and get a free id", () => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries({ name_ar: " الأجازات  ", name_en: "Leave & Holidays", keywords: "إجازة، عطلة , " })) data.set(k, v);
+  const entry = readEntry("topics", data);
+  assert.deepEqual(entry, { name_ar: "الأجازات", name_en: "Leave & Holidays", keywords: ["إجازة", "عطلة"] });
+  assert.equal(checkEntry("topics", entry, []), undefined);
+  assert.deepEqual(checkEntry("topics", entry, [{ id: "x", name_ar: "الاجازات", name_en: null }]), { name_ar: "sameName" });
+  assert.deepEqual(checkEntry("departments", { name_ar: "أ", name_en: null }, []), { name_en: "required" });
+  assert.equal(checkEntry("job-titles", { name_ar: "أ", name_en: null }, []), undefined);
+  assert.equal(newId(entry, []), "leave-holidays");
+  assert.equal(newId(entry, ["leave-holidays"]), "leave-holidays-2");
+  assert.equal(newId({ name_ar: "أ", name_en: null }, []), "item-2");
+});
+
+test("files are checked by type, size and content", () => {
+  const bytes = (...x: number[]) => new Uint8Array(x);
+  assert.equal(checkFile({ name: "تقرير.PDF", size: 10 }), undefined);
+  assert.equal(checkFile({ name: "page.html", size: 10 }), "type");
+  assert.equal(checkFile({ name: "x.constructor", size: 10 }), "type");
+  assert.equal(checkFile({ name: "none", size: 10 }), "type");
+  assert.equal(checkFile({ name: "a.txt", size: 0 }), "empty");
+  assert.equal(checkFile({ name: "a.png", size: MAX_FILE }), undefined);
+  assert.equal(checkFile({ name: "a.png", size: MAX_FILE + 1 }), "tooBig");
+  assert.equal(matchesType("a.pdf", bytes(0x25, 0x50, 0x44, 0x46, 0x2d)), true);
+  assert.equal(matchesType("a.pdf", bytes(0x4d, 0x5a, 0, 0)), false);
+  assert.equal(matchesType("a.csv", bytes(97, 44, 98)), true);
+  assert.equal(matchesType("a.txt", bytes(97, 0, 98)), false);
+  assert.equal(cleanName(" a/b\u202Efdp.pdf "), "a-bfdp.pdf");
+  assert.equal(cleanName(`${"x".repeat(300)}.docx`).length, 200);
+  assert.ok(cleanName(`${"x".repeat(300)}.docx`).endsWith(".docx"));
+  assert.equal(checkPicture({ name: "a.pdf", size: 10 }), "type");
+  assert.equal(checkPicture({ name: "a.JPG", size: 10 }), undefined);
+  assert.equal(sizeLabel(1536, "en"), "1.5 KB");
+  assert.equal(sizeLabel(MAX_FILE, "ar"), "10 ميغابايت");
+});
+
+test("the dashboard counts documents, users and what is missing", () => {
+  const row = (id: number, x: Partial<DocRow>): DocRow => ({
+    id, type: "decision", number: String(id), year: 2024, status: "in_force", issue_date: null, reference: null, topic_id: "leave", job_ids: ["accountant"], related_ids: null,
+    title_ar: "أ", title_en: "A", body_ar: ["أ"], body_en: ["A"], memo_ar: null, memo_en: null, ...x,
+  });
+  const department = { id: "finance", ar: "أ", en: "A" };
+  const found = summarize({
+    rows: [row(1, {}), row(2, { type: "law", year: 2021, memo_ar: ["أ"] }), row(3, { topic_id: null, job_ids: null }), row(4, { status: "cancelled", topic_id: "pay", title_en: null })],
+    lists: LISTS, departments: [department], withFiles: [1, 1, 3],
+    users: [{ status: "active", department }, { status: "frozen", department }],
+  });
+  assert.deepEqual([found.inForce, found.cancelled, found.frozen, found.suspended], [3, 1, 1, 0]);
+  assert.deepEqual(found.types, [{ id: "decision", count: 3 }, { id: "law", count: 1 }, { id: "circular", count: 0 }]);
+  assert.deepEqual(found.years.map((x) => [x.id, x.count]), [["2021", 1], ["2022", 0], ["2023", 0], ["2024", 3]]);
+  assert.deepEqual(found.topics, [{ id: "leave", count: 2 }, { id: "pay", count: 1 }]);
+  assert.deepEqual(found.jobs, [{ id: "accountant", count: 3 }]);
+  assert.deepEqual(found.departments, [{ id: "finance", count: 2 }]);
+  assert.deepEqual(found.needs, [{ need: "noEnglish", ids: [2] }, { need: "noTopic", ids: [3] }, { need: "noFile", ids: [2] }]);
+  assert.deepEqual(summarize({ rows: [], lists: LISTS, departments: [], withFiles: [], users: [] }).years, []);
 });

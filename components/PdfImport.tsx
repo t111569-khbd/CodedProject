@@ -7,6 +7,7 @@ import { PdfError, readPdf, type PdfProblem, type Progress, type ScanPage } from
 import { saveDoc } from "@/lib/saved";
 import { maskCivilIds } from "@/lib/text";
 import { docPath, type Doc, type Lang } from "@/lib/types";
+import { useAccountId } from "./AccountProvider";
 import { ExtractedForm } from "./ExtractedForm";
 import { useLists } from "./ListsProvider";
 import { PdfDrop } from "./PdfDrop";
@@ -26,6 +27,7 @@ export function PdfImport({ lang }: { lang: Lang }) {
   const d = t(lang);
   const router = useRouter();
   const lists = useLists();
+  const owner = useAccountId();
   const [state, setState] = useState<State>({ step: "choose" });
   const running = useRef<AbortController>(null);
   // Stop reading when the user leaves the page.
@@ -62,7 +64,7 @@ export function PdfImport({ lang }: { lang: Lang }) {
       reference: mask(v.reference.trim()), topic: v.topic, jobs: v.jobs, related: [], title: same(mask(v.title.trim())),
       body: same(paragraphs(mask(v.body))), ...(memo.length ? { memo: same(memo) } : {}), savedLang: found.lang,
     };
-    if (saveDoc(doc)) router.push(docPath(lang, doc));
+    if (saveDoc(owner, doc)) router.push(docPath(lang, doc));
     else setState({ step: "review", found, scans, failed: true });
   }
 
