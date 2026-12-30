@@ -11,6 +11,24 @@ npm run dev
 
 Open http://localhost:3000.
 
+## Database setup
+
+For a new Supabase project:
+
+1. In the SQL Editor, run the files in `supabase/migrations` one by one, in the order of their names. They make the tables, access rules, functions and storage buckets.
+2. Run `supabase/seed.sql` once. It adds the made-up documents, topics and job titles.
+3. Turn off "Confirm email" under Authentication > Sign In / Providers.
+4. Create an account on the sign-up page of the site. Then make it the first admin in the SQL Editor, with its own email:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
+```
+
+After that, admins give the role to others on the Users screen. When the database changes, add a new file to `supabase/migrations` and leave the old ones as they are.
+
+## Checks and structure
+
 Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 
 - `app/[lang]` screens, one address per language
