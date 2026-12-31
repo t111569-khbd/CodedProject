@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { IntroChoice } from "@/components/IntroChoice";
 import { ProfileCard } from "@/components/ProfileCard";
 import { ProfileHeading } from "@/components/ProfileHeading";
 import { loadDepartments } from "@/lib/db";
 import { t } from "@/lib/dictionary";
+import { NO_INTRO } from "@/lib/intro";
 import { requireProfile } from "@/lib/session";
 import { isLang } from "@/lib/types";
 
@@ -20,6 +23,7 @@ export default async function ProfilePage({ params }: PageProps<"/[lang]/profile
     <>
       <ProfileHeading lang={lang} profile={profile} />
       <ProfileCard lang={lang} profile={profile} departments={await loadDepartments()} />
+      <IntroChoice label={t(lang).introShow} shows ticked={!(await cookies()).has(NO_INTRO)} />
     </>
   );
 }

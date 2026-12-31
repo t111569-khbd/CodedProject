@@ -6,20 +6,22 @@ import { t } from "@/lib/dictionary";
 import type { Lang } from "@/lib/types";
 import { BrandMark } from "./BrandMark";
 import { Button } from "./Button";
+import { IntroChoice } from "./IntroChoice";
 
-const SHOWN_FOR = 3000;
+const SHOWN_FOR = 5000;
 const never = () => () => {};
 
 /**
  * The opening frame. Its name and mark then move into the header. A click or any key skips it.
  * It plays whenever the sign-in page opens, and when the site is opened or refreshed on the home page, but not on links to the home page.
+ * `off` is on when the visitor has chosen not to see it again.
  */
-export function Intro({ lang }: { lang: Lang }) {
+export function Intro({ lang, off }: { lang: Lang; off: boolean }) {
   const d = t(lang);
   const path = usePathname();
   // True only while a page that came from the server starts up, so false after a link.
   const opening = useSyncExternalStore(never, () => false, () => true);
-  const [shown, setShown] = useState(path === `/${lang}/signin` || (opening && path === `/${lang}`));
+  const [shown, setShown] = useState(!off && (path === `/${lang}/signin` || (opening && path === `/${lang}`)));
   const frame = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,13 +43,19 @@ export function Intro({ lang }: { lang: Lang }) {
     const passed = Number(frame.current?.getAnimations()[0]?.currentTime ?? 0);
     const timer = setTimeout(close, Math.max(0, SHOWN_FOR - passed));
     const element = frame.current;
-    element?.addEventListener("click", close);
-    window.addEventListener("keydown", close);
+    // The checkbox can be reached and ticked without closing the frame.
+    const skip = (event: Event) => {
+      const moving = event instanceof KeyboardEvent && ["Tab", "Shift"].includes(event.key);
+      const choosing = event.target instanceof Element && event.target.closest(".intro-choice");
+      if (!moving && !choosing) close();
+    };
+    element?.addEventListener("click", skip);
+    window.addEventListener("keydown", skip);
     return () => {
       closed = true;
       clearTimeout(timer);
-      element?.removeEventListener("click", close);
-      window.removeEventListener("keydown", close);
+      element?.removeEventListener("click", skip);
+      window.removeEventListener("keydown", skip);
     };
   }, [shown]);
 
@@ -58,9 +66,12 @@ export function Intro({ lang }: { lang: Lang }) {
         <BrandMark />
         <p className="intro-name">{d.siteName}</p>
         <p className="intro-private">{d.introPrivate}</p>
-        <p className="intro-text">{d.introText}</p>
+        <p className="intro-text"><strong>{d.introWarning}</strong>{d.introText}</p>
       </div>
-      <Button look="quiet" className="intro-skip">{d.introSkip}</Button>
+      <div className="intro-foot">
+        <Button look="quiet" className="intro-skip">{d.introSkip}</Button>
+        <IntroChoice label={d.introHide} />
+      </div>
     </div>
   );
 }
