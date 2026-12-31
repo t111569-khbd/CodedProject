@@ -83,25 +83,32 @@ a.chip:hover { text-decoration: underline; }
 .brand-mark i { height: 5px; background: var(--decision); }
 .brand-mark i:nth-child(2) { background: var(--law); }
 .brand-mark i:nth-child(3) { background: var(--circular); width: 65%; }
-.user-link { order: 3; width: 100%; display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; min-width: 0; font-weight: 500; text-decoration: none; }
+.user-area { order: 3; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+.user-area .sign-out { flex: none; white-space: nowrap; }
+.user-link { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; min-width: 0; font-weight: 500; text-decoration: none; }
 .user-link:hover .user-name { text-decoration: underline; }
 .user-link[aria-current] { font-weight: 700; }
 .user-link .avatar { width: 2.25rem; }
 .user-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 48rem) {
-  .user-link { order: 0; width: auto; max-width: 14rem; }
+  .user-area { order: 0; width: auto; }
+  .user-link { max-width: 14rem; }
 }
+.menu-button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline: -0.6rem -0.25rem; padding: 0; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.menu-button:hover, .menu-button[aria-expanded="true"] { background: var(--tone-soft); }
+.menu-button i { transition: transform 0.2s, opacity 0.2s, width 0.2s; }
+.menu-button[aria-expanded="true"] i:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+.menu-button[aria-expanded="true"] i:nth-child(2) { opacity: 0; }
+.menu-button[aria-expanded="true"] i:nth-child(3) { width: 100%; transform: translateY(-8px) rotate(-45deg); }
 .nav { display: none; order: 4; width: 100%; flex-direction: column; }
 .nav-open { display: flex; }
 .nav a { padding: 0.6rem 0.25rem; border-block-start: 1px solid var(--line); text-decoration: none; }
 .nav a:hover { text-decoration: underline; }
 .nav a[aria-current] { font-weight: 700; }
 @media (min-width: 72rem) {
-  .menu-button { display: none; }
-  .nav { display: flex; flex-direction: row; order: 0; width: auto; gap: 0.25rem; }
-  .user-link { max-width: 8rem; }
-  .nav a { border: 0; border-block-end: 3px solid transparent; padding: 0.5rem 0.65rem; white-space: nowrap; }
-  .nav a[aria-current] { border-color: var(--ink); }
+  .nav { flex-direction: row; gap: 0.25rem; margin-inline-start: -0.65rem; }
+  .nav a { position: relative; border: 0; padding: 0.5rem 0.65rem calc(0.5rem + 3px); white-space: nowrap; }
+  .nav-mark { position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: var(--ink); view-transition-name: nav-mark; }
 }
 .site-footer { background: var(--sheet); border-block-start: 1px solid var(--line); padding-block: 1.5rem; font-size: 0.875rem; }
 .site-footer p { color: var(--muted); }
@@ -340,6 +347,59 @@ a.bar-row:hover .bar-name, .column:hover > span:last-child { text-decoration: un
 .scan-sheet img { display: block; width: 100%; height: auto; }
 .doubt { position: absolute; padding: 0; border: 0; border-block-end: 2px solid #b36b00; background: rgb(255 196 0 / 0.35); cursor: pointer; }
 .doubt:hover, .doubt[aria-pressed="true"] { background: rgb(255 140 0 / 0.5); }
+
+/* Opening frame of the sign-in and home pages */
+.intro { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; padding: clamp(1.25rem, min(6vw, 7vh), 5rem); background: var(--page); overflow: auto; animation: intro-gone 0s linear 6s forwards; }
+:root:has(.intro) { overflow: hidden; }
+.intro-body { margin-block: auto; }
+.intro .brand-mark { width: clamp(3.5rem, min(12vw, 16vh), 7rem); gap: clamp(7px, min(1.5vw, 2vh), 14px); }
+.intro .brand-mark i { height: clamp(12px, min(2.5vw, 3.3vh), 23px); transform-origin: left; animation: intro-bar 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+[dir="rtl"] .intro .brand-mark i { transform-origin: right; }
+.intro .brand-mark i:nth-child(2) { animation-delay: 0.12s; }
+.intro .brand-mark i:nth-child(3) { animation-delay: 0.24s; }
+.intro-name { width: fit-content; margin-block-start: clamp(0.75rem, min(4vw, 4vh), 2.5rem); font-family: var(--font-display), system-ui, sans-serif; font-size: clamp(2.25rem, min(1rem + 7vw, 13vh), 6rem); font-weight: 700; line-height: 1.25; text-wrap: balance; animation: intro-rise 0.6s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.intro-private { margin-block-start: 1rem; font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); font-weight: 700; line-height: 1.5; animation: intro-rise 0.6s 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.intro-text { color: var(--muted); font-size: 1.0625rem; animation: intro-rise 0.6s 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.intro-skip { align-self: flex-start; margin-inline-start: -0.6rem; }
+@keyframes intro-bar { from { transform: scaleX(0); } }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(1rem); } }
+/* If the page's code never loads, the frame still goes away. */
+@keyframes intro-gone { to { visibility: hidden; } }
+
+/* Moving between pages */
+/* React makes this layer zero wide while it works. In Arabic that would put it at the right edge, off the screen, so it is held on the left. */
+::view-transition { inset: 0 auto auto 0; width: 100%; height: 100%; pointer-events: none; }
+.site-header { view-transition-name: site-header; }
+::view-transition-group(site-header) { animation: none; z-index: 10; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+::view-transition-group(nav-mark) { z-index: 11; animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1); }
+::view-transition-old(.page) { animation: page-fade 0.14s ease-in both reverse; }
+::view-transition-new(.page) { animation: page-fade 0.26s 0.1s ease-out both, page-rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+::view-transition-group(.morph) { z-index: 1; animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1); }
+/* The box changes size and what is in it keeps its own, so text is never stretched. */
+::view-transition-image-pair(.morph) { overflow: clip; border-radius: var(--radius); }
+::view-transition-old(.morph), ::view-transition-new(.morph) { height: 100%; object-fit: none; object-position: left top; }
+[dir="rtl"]::view-transition-old(.morph), [dir="rtl"]::view-transition-new(.morph) { object-position: right top; }
+::view-transition-old(.morph) { animation-duration: 0.2s; }
+::view-transition-new(.morph) { animation-duration: 0.3s; }
+@keyframes page-fade { from { opacity: 0; } }
+@keyframes page-rise { from { transform: translateY(12px); } }
+
+/* The opening frame's name and mark move into the header */
+:root:has(.intro) .site-header, .intro-leaving .site-header { view-transition-name: none; }
+.intro-leaving .intro .brand-mark, .intro-leaving:not(:has(.intro)) .site-header .brand-mark { view-transition-name: intro-mark; }
+.intro-leaving .intro-name, .intro-leaving:not(:has(.intro)) .site-header .brand-name { view-transition-name: intro-name; }
+::view-transition-group(intro-mark), ::view-transition-group(intro-name) { animation-duration: 0.7s; animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1); }
+/* The large name can take two lines and the small one takes one, so the first leaves before the second appears. */
+::view-transition-old(intro-name) { animation: page-fade 0.22s ease-in both reverse; mix-blend-mode: normal; }
+::view-transition-new(intro-name) { animation: page-fade 0.35s 0.25s ease-out both; mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-body * { animation: none !important; }
+  .menu-button i { transition: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
 
 @media print {
   body { background: #fff; font-size: 11pt; display: block; }

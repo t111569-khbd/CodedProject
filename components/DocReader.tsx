@@ -7,6 +7,7 @@ import { docKey, docPath, SECTION_OF, type Doc, type Lang } from "@/lib/types";
 import { CancelledTag } from "./CancelledTag";
 import { DocFacts } from "./DocFacts";
 import { DocRow } from "./DocRow";
+import { docMorph, Morph } from "./Morph";
 import { NumberPlate } from "./NumberPlate";
 import { Paragraphs, PlainText } from "./Paragraphs";
 import { ReaderTools } from "./ReaderTools";
@@ -40,10 +41,10 @@ export function DocReader({ doc, related = [], files, lang, children }: { doc: D
       <div className={rewriting ? "reader reader-split" : "reader"}>
         <article className="document" data-type={doc.type}>
           <header className="document-head">
-            <NumberPlate doc={doc} lang={lang} large />
+            <Morph name={docMorph("plate", doc)}><NumberPlate doc={doc} lang={lang} large /></Morph>
             <div>
               <p className="document-cite">{cite} <CancelledTag doc={doc} lang={lang} /></p>
-              <h1 {...textProps(doc, "title", lang)}>{doc.title[lang]}</h1>
+              <Morph name={docMorph("title", doc)}><h1 {...textProps(doc, "title", lang)}>{doc.title[lang]}</h1></Morph>
             </div>
           </header>
           <DocFacts doc={doc} lang={lang} />

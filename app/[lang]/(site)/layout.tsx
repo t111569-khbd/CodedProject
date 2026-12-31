@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { AccountProvider } from "@/components/AccountProvider";
+import { Intro } from "@/components/Intro";
 import { ListsProvider } from "@/components/ListsProvider";
+import { PageTransition } from "@/components/PageTransition";
 import { SiteHeader } from "@/components/SiteHeader";
 import { loadLists } from "@/lib/db";
 import { t } from "@/lib/dictionary";
@@ -16,10 +18,11 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
   const [user, profile, lists] = await Promise.all([getUser(), getProfile().catch(() => null), loadLists().catch(() => NO_LISTS)]);
   return (
     <AccountProvider id={user?.id ?? ""}>
+      <Intro lang={lang} />
       <SiteHeader lang={lang} userName={profile?.name} picture={profile?.picture} admin={isAdmin(profile)} />
       <main id="main" className="wrap">
         {profile?.status === "frozen" && <p className="note note-warn no-print">{t(lang).frozenNote}</p>}
-        <ListsProvider lists={lists}>{children}</ListsProvider>
+        <ListsProvider lists={lists}><PageTransition>{children}</PageTransition></ListsProvider>
       </main>
     </AccountProvider>
   );

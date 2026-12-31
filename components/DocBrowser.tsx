@@ -10,6 +10,7 @@ import { DocRow } from "./DocRow";
 import { ExportBar } from "./ExportBar";
 import { FilterBar } from "./FilterBar";
 import { useLists } from "./ListsProvider";
+import { Morph } from "./Morph";
 import { TypeTabs } from "./TypeTabs";
 
 /** Search box, filters, results and export. Used by the search page and by each section. */
@@ -37,7 +38,9 @@ export function DocBrowser({ lang, docs: stored, initial, fixedType }: { lang: L
   return (
     <>
       <form className="browser-form no-print" role="search" onSubmit={(e) => e.preventDefault()}>
-        <input type="search" value={query.q} aria-label={d.searchLabel} placeholder={d.placeholder} onChange={(e) => change({ q: e.target.value })} />
+        <Morph name="search-box">
+          <input type="search" value={query.q} aria-label={d.searchLabel} placeholder={d.placeholder} onChange={(e) => change({ q: e.target.value })} />
+        </Morph>
         <FilterBar lang={lang} query={query} years={yearsOf(docs)} onChange={change} />
       </form>
       {!fixedType && (

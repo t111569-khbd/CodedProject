@@ -8,6 +8,7 @@ import { docPath, type Doc, type Lang } from "@/lib/types";
 import { CancelledTag } from "./CancelledTag";
 import { Highlight } from "./Highlight";
 import { useLists } from "./ListsProvider";
+import { docMorph, Morph } from "./Morph";
 import { NumberPlate } from "./NumberPlate";
 
 export function DocRow({ doc, lang, q = "", brief, children }: { doc: Doc; lang: Lang; q?: string; brief?: boolean; children?: ReactNode }) {
@@ -18,9 +19,9 @@ export function DocRow({ doc, lang, q = "", brief, children }: { doc: Doc; lang:
   return (
     <li className="row">
       <Link href={docPath(lang, doc)} className="row-link">
-        <NumberPlate doc={doc} lang={lang} />
+        <Morph name={docMorph("plate", doc)}><NumberPlate doc={doc} lang={lang} /></Morph>
         <span className="row-main">
-          <span className="row-title" {...textProps(doc, "title", lang)}><Highlight text={doc.title[lang]} q={q} /></span>
+          <Morph name={docMorph("title", doc)}><span className="row-title" {...textProps(doc, "title", lang)}><Highlight text={doc.title[lang]} q={q} /></span></Morph>
           {!brief && <span className="row-text" {...textProps(doc, "body", lang)}><Highlight text={snippet(doc, q, lang)} q={q} /></span>}
           <span className="row-meta">
             <CancelledTag doc={doc} lang={lang} />
