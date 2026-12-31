@@ -46,4 +46,6 @@ Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 - Scanned PDFs are read in the browser with Tesseract. `npm install` copies its files to `public/ocr`
 - Arabic digits (٠-٩) in scans are read by `lib/digits.ts`, using shapes in `data/digit-samples.json`
 - Hijri and Gregorian dates are converted by the Aladhan service (`lib/hijri.ts`). Only the date is sent
+- A document that was read can start a new one at `/drafts`: another document, a letter or a summary. `lib/draft.ts` holds the fixed rules, and drafts stay in the user's browser
+- "Write with AI" is optional and needs `ANTHROPIC_API_KEY`. The `write` route then sends the document's text and the request to Claude, with civil IDs hidden. Each user gets 10 requests an hour
 - Documents added from a PDF are kept in the user's own browser (local storage), apart for each account

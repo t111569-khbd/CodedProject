@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/dictionary";
 import { extractFields, type Extracted } from "@/lib/extract";
 import { PdfError, readPdf, type PdfProblem, type Progress, type ScanPage } from "@/lib/pdf";
-import { saveDoc } from "@/lib/saved";
-import { maskCivilIds } from "@/lib/text";
-import { docPath, type Doc, type Lang } from "@/lib/types";
+import { newDraft } from "@/lib/draft";
+import { ownDoc, saveDoc, saveDraft } from "@/lib/saved";
+import { docPath, type Lang } from "@/lib/types";
 import { useAccountId } from "./AccountProvider";
+import { DraftList } from "./DraftList";
 import { ExtractedForm } from "./ExtractedForm";
 import { useLists } from "./ListsProvider";
 import { PdfDrop } from "./PdfDrop";
@@ -18,10 +19,7 @@ type State =
   | { step: "reading"; progress: Progress }
   | { step: "review"; found: Extracted; scans: ScanPage[]; failed: boolean };
 
-const same = <T,>(value: T) => ({ ar: value, en: value });
-const paragraphs = (text: string) => text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 const release = (scans: ScanPage[]) => { for (const s of scans) URL.revokeObjectURL(s.image); };
-const mask = (text: string) => maskCivilIds(text).text;
 
 export function PdfImport({ lang }: { lang: Lang }) {
   const d = t(lang);
@@ -57,20 +55,22 @@ export function PdfImport({ lang }: { lang: Lang }) {
     return new File([await response.blob()], `sample-${lang}.pdf`);
   }
 
-  function save(v: Extracted, found: Extracted, scans: ScanPage[]) {
-    const memo = v.type === "law" ? paragraphs(mask(v.memo)) : [];
-    const doc: Doc = {
-      id: `my-${Date.now().toString(36)}`, type: v.type, number: v.number, year: v.year, date: v.date,
-      reference: mask(v.reference.trim()), topic: v.topic, jobs: v.jobs, related: [], title: same(mask(v.title.trim())),
-      body: same(paragraphs(mask(v.body))), ...(memo.length ? { memo: same(memo) } : {}), savedLang: found.lang,
-    };
+  function save(v: Extracted, scans: ScanPage[]) {
+    const doc = ownDoc(v);
     if (saveDoc(owner, doc)) router.push(docPath(lang, doc));
-    else setState({ step: "review", found, scans, failed: true });
+    else setState({ step: "review", found: v, scans, failed: true });
+  }
+
+  function draft(v: Extracted, scans: ScanPage[]) {
+    const made = newDraft(v, Date.now());
+    if (saveDraft(owner, made)) router.push(`/${lang}/drafts/${made.id}`);
+    else setState({ step: "review", found: v, scans, failed: true });
   }
 
   if (state.step === "review") {
     const { found, scans, failed } = state;
-    return <ExtractedForm lang={lang} found={found} scans={scans} failed={failed} onSave={(v) => save(v, found, scans)} onCancel={() => setState({ step: "choose" })} />;
+    return <ExtractedForm lang={lang} found={found} scans={scans} failed={failed} onSave={(v) => save(v, scans)} onDraft={(v) => draft(v, scans)}
+      onCancel={() => setState({ step: "choose" })} />;
   }
   if (state.step === "reading") {
     return <ReadingProgress lang={lang} progress={state.progress} onCancel={() => { running.current?.abort(); setState({ step: "choose" }); }} />;
@@ -79,6 +79,7 @@ export function PdfImport({ lang }: { lang: Lang }) {
     <>
       {state.problem && <p className="error" role="alert">{d.problems[state.problem]}</p>}
       <PdfDrop lang={lang} onFile={(file) => read(() => file)} onSample={() => read(sample)} />
+      <DraftList lang={lang} />
     </>
   );
 }

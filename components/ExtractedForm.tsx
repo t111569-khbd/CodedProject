@@ -8,15 +8,16 @@ import { TYPES, type DocType, type Lang } from "@/lib/types";
 import { Button } from "./Button";
 import { DatePair } from "./DatePair";
 import { Field, SelectField } from "./Field";
+import { JobChips } from "./JobChips";
 import { useLists } from "./ListsProvider";
 import { ScanCheck } from "./ScanCheck";
 
 /** Shows what was read from the PDF so the user can correct it before saving. */
-export function ExtractedForm({ lang, found, scans, failed, onSave, onCancel }: {
-  lang: Lang; found: Extracted; scans: ScanPage[]; failed: boolean; onSave: (values: Extracted) => void; onCancel: () => void;
+export function ExtractedForm({ lang, found, scans, failed, onSave, onDraft, onCancel }: {
+  lang: Lang; found: Extracted; scans: ScanPage[]; failed: boolean; onSave: (values: Extracted) => void; onDraft: (values: Extracted) => void; onCancel: () => void;
 }) {
   const d = t(lang);
-  const { jobs, topics } = useLists();
+  const { topics } = useLists();
   const [v, setV] = useState(found);
   const set = (part: Partial<Extracted>) => setV((old) => ({ ...old, ...part }));
   const hint = (key: "number" | "year" | "reference" | "title" | "date") => (found[key] ? undefined : d.notFoundField);
@@ -65,18 +66,7 @@ export function ExtractedForm({ lang, found, scans, failed, onSave, onCancel }: 
         <SelectField label={d.topic} value={v.topic} onChange={(topic) => set({ topic })}
           options={[{ value: "", label: d.none }, ...topics.map((x) => ({ value: x.id, label: x[lang] }))]} />
         <DatePair lang={lang} label={d.date} hint={hint("date")} value={v.date} onChange={(date) => set({ date })} />
-        <fieldset className="field field-wide">
-          <legend className="field-label">{d.job}</legend>
-          <div className="chips">
-            {jobs.map((job) => (
-              <label key={job.id} className="chip chip-check">
-                <input type="checkbox" checked={v.jobs.includes(job.id)}
-                  onChange={(e) => set({ jobs: e.target.checked ? [...v.jobs, job.id] : v.jobs.filter((x) => x !== job.id) })} />
-                {job[lang]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <JobChips lang={lang} value={v.jobs} onChange={(jobs) => set({ jobs })} />
         <div className={scans.length ? "scan-row" : "field-wide"}>
           {scans.length > 0 && <ScanCheck lang={lang} scans={scans} onPick={pick} />}
           <Field label={d.text}>
@@ -92,8 +82,10 @@ export function ExtractedForm({ lang, found, scans, failed, onSave, onCancel }: 
       {failed && <p className="error" role="alert">{d.saveFailed}</p>}
       <div className="tools">
         <Button type="submit">{d.save}</Button>
+        <Button look="line" disabled={!v.body.trim()} onClick={() => onDraft(v)}>{d.useInDraft}</Button>
         <Button look="line" onClick={onCancel}>{d.otherFile}</Button>
       </div>
+      <p className="field-hint">{d.useInDraftText}</p>
     </form>
   );
 }

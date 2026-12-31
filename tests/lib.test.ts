@@ -14,6 +14,8 @@ import { removeMarks, shortenJoins } from "../lib/clean-scan.ts";
 import { piecesToText } from "../lib/lines.ts";
 import { maskCivilIds } from "../lib/text.ts";
 import { rewrite, toPlain } from "../lib/rewrite.ts";
+import { addParagraph, changeKind, keyPoints, newDraft, sourceName, startWords, withoutOldDetails } from "../lib/draft.ts";
+import { MAX_SOURCE, MAX_WISH, readWriteRequest, splitAnswer, toPrompt } from "../lib/draft-request.ts";
 import { accountPath, checkValues, cleanPhone, readValues, safeNext } from "../lib/account.ts";
 import { checkDoc, readDoc } from "../lib/document-form.ts";
 import { checkFile, checkPicture, cleanName, matchesType, MAX_FILE, sizeLabel } from "../lib/files.ts";
@@ -314,4 +316,57 @@ test("the dashboard counts documents, users and what is missing", () => {
   assert.deepEqual(found.departments, [{ id: "finance", count: 2 }]);
   assert.deepEqual(found.needs, [{ need: "noEnglish", ids: [2] }, { need: "noTopic", ids: [3] }, { need: "noFile", ids: [2] }]);
   assert.deepEqual(summarize({ rows: [], lists: LISTS, departments: [], withFiles: [], users: [] }).years, []);
+});
+
+const SOURCE = (lang: "ar" | "en") => {
+  const doc = DOCUMENTS[0];
+  const label = lang === "ar" ? "المادة" : "Article";
+  return newDraft({
+    type: "decision", number: "412", year: "2021", date: "2021-03-01", reference: "", title: doc.title[lang], topic: "", jobs: [], lang, memo: "", hiddenIds: 0,
+    body: [lang === "ar" ? "بعد الاطلاع على القانون" : "Having seen the law", ...doc.body[lang].flatMap((p, i) => [`${label} ${i + 1}`, p]), "000000000000"].join("\n"),
+  }, 1_700_000_000_000);
+};
+
+test("a new draft starts from the document without its number or any civil ID", () => {
+  for (const lang of ["ar", "en"] as const) {
+    const draft = SOURCE(lang);
+    assert.deepEqual([draft.number, draft.year, draft.date], ["", "", ""]);
+    assert.equal(maskCivilIds(JSON.stringify(draft)).count, 0);
+    const letter = changeKind(draft, "letter");
+    assert.ok(letter.body.includes("412") && letter.body.includes("2021") && letter.body.includes("•"));
+    // Words the user changed stay when the kind changes.
+    assert.equal(changeKind({ ...letter, body: "x" }, "summary").body, "x");
+    assert.equal(changeKind(letter, "document").body, draft.body);
+    const points = startWords("summary", draft.source).body;
+    assert.ok(points.includes(lang === "ar" ? "• المادة 1: " : "• Article 1: "));
+    assert.ok(!points.includes(draft.source.body[0]), "the opening lines are not a main point");
+  }
+  assert.deepEqual(keyPoints(["المادة الأولى", "نص أول. تفصيل.", "فقرة ثانية.", "مادة (2)", "نص ثانٍ."]), ["المادة الأولى: نص أول", "مادة (2): نص ثانٍ"]);
+  const old = ["قرار رقم (633) لسنة 2025", "بشأن تنظيم الدورات", "المرجع: CS-D/633/25", "التاريخ: 15/09/2025", "بعد الاطلاع على القانون رقم 15 لسنة 1979 وتعديلاته،", "المادة 1", "قرار رقم 3 لسنة 2020"];
+  assert.deepEqual(withoutOldDetails({ body: old, title: "تنظيم الدورات" }), old.slice(4));
+  assert.deepEqual(withoutOldDetails({ body: ["Decision No. (633) of 2025", "Concerning training", "Date: 15/09/2025", "Article 1", "x"], title: "training" }), ["Article 1", "x"]);
+  assert.deepEqual(keyPoints(["One. Two.", "Three."]), ["One", "Three"]);
+  assert.ok(sourceName({ type: "law", number: "", year: "" }, "ar").includes("...."));
+});
+
+test("a paragraph is added after the one with the cursor", () => {
+  assert.deepEqual(addParagraph("", 0, "new"), { text: "new", at: 3 });
+  assert.deepEqual(addParagraph("one\n\ntwo", 1, "new"), { text: "one\n\nnew\n\ntwo", at: 8 });
+  assert.deepEqual(addParagraph("one\n\ntwo", 8, "new"), { text: "one\n\ntwo\n\nnew", at: 13 });
+});
+
+test("a request to Claude is checked and holds no civil ID", () => {
+  const { source } = SOURCE("ar");
+  const good = { kind: "letter", type: "decision", wish: "خطاب للموظف 000000000000", source };
+  const read = readWriteRequest(good);
+  assert.ok(read && read !== "tooLong");
+  assert.equal(maskCivilIds(toPrompt(read)).count, 0);
+  assert.ok(toPrompt(read).includes("in Arabic"));
+  for (const bad of [null, "x", {}, { ...good, kind: "x" }, { ...good, wish: " " }, { ...good, source: { ...source, body: "x" } }, { ...good, source: { ...source, lang: "fr" } }]) {
+    assert.equal(readWriteRequest(bad), null);
+  }
+  assert.equal(readWriteRequest({ ...good, wish: "x".repeat(MAX_WISH + 1) }), "tooLong");
+  assert.equal(readWriteRequest({ ...good, source: { ...source, body: ["x".repeat(MAX_SOURCE + 1)] } }), "tooLong");
+  assert.deepEqual(splitAnswer("\nTitle\n\nOne\n\nTwo"), { title: "Title", body: "One\n\nTwo" });
+  assert.deepEqual(splitAnswer(""), { title: "", body: "" });
 });
